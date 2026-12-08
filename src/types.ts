@@ -37,6 +37,7 @@ export interface AppConfig {
   rtmpUrl: string;
   streamKey: string;
   restreamToken: string;
+  restreamChatUrl: string;
   recordEnabled: boolean;
   recordDir: string;
   previewEnabled: boolean;

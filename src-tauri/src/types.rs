@@ -35,6 +35,7 @@ pub struct AppConfig {
     pub rtmp_url: String,
     pub stream_key: String,
     pub restream_token: String,
+    pub restream_chat_url: String,
     pub record_enabled: bool,
     pub record_dir: String,
     pub preview_enabled: bool,
@@ -174,6 +175,7 @@ impl Default for AppConfig {
             rtmp_url: String::new(),
             stream_key: String::new(),
             restream_token: String::new(),
+            restream_chat_url: String::new(),
             record_enabled: true,
             record_dir: default_record_dir(),
             preview_enabled: true,
@@ -243,6 +245,7 @@ impl AppConfig {
         self.rtmp_url = self.rtmp_url.trim().to_string();
         self.stream_key = self.stream_key.trim().to_string();
         self.restream_token = self.restream_token.trim().to_string();
+        self.restream_chat_url = self.restream_chat_url.trim().to_string();
         self.record_dir = self.record_dir.trim().to_string();
         if self.record_dir.is_empty() {
             self.record_dir = default_record_dir();
@@ -446,6 +449,16 @@ mod tests {
         };
         antigo.normalize();
         assert_eq!(antigo.accent, "verde");
+    }
+
+    #[test]
+    fn normaliza_url_do_chat_restream() {
+        let mut cfg = AppConfig {
+            restream_chat_url: "  https://chat.restream.io/embed?token=abc  ".into(),
+            ..Default::default()
+        };
+        cfg.normalize();
+        assert_eq!(cfg.restream_chat_url, "https://chat.restream.io/embed?token=abc");
     }
 
     #[test]

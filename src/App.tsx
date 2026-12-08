@@ -63,6 +63,24 @@ type AppConfig = BaseConfig & {
 const PREVIEW_URL = "http://127.0.0.1:47810/frame";
 const RESTREAM_RTMP = "rtmp://live.restream.io/live";
 
+/**
+ * Só aceita o embed oficial do chat: https, host e caminho exatos e token na
+ * query. A URL é usada como o usuário colou; o token nunca é reescrito.
+ */
+function isRestreamChatUrl(value: string): boolean {
+  try {
+    const url = new URL(value.trim());
+    return (
+      url.protocol === "https:" &&
+      url.host === "chat.restream.io" &&
+      url.pathname === "/embed" &&
+      (url.searchParams.get("token") ?? "").trim() !== ""
+    );
+  } catch {
+    return false;
+  }
+}
+
 interface RestreamChannel {
   id: number;
   platformId: number;
@@ -642,6 +660,11 @@ export default function App() {
   const [renamingScene, setRenamingScene] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [bottomTab, setBottomTab] = useState<"log" | "chat">("log");
+  const [chatMode, setChatMode] = useState<"interno" | "restream" | null>(null);
+  const [chatUrlDraft, setChatUrlDraft] = useState<string | null>(null);
+  const savedChatUrl = cfg?.restreamChatUrl ?? "";
+  const activeChatMode = chatMode ?? (savedChatUrl.trim() ? "restream" : "interno");
+  const chatUrlValue = chatUrlDraft ?? savedChatUrl;
   const [filtrosAlvo, setFiltrosAlvo] = useState<"desktop" | "mic" | null>(null);
   const [filtroSel, setFiltroSel] = useState(0);
   const [layout, setLayout] = useState<Layout>(() => {
@@ -874,6 +897,13 @@ export default function App() {
     },
     [persist],
   );
+
+  const abrirChatEmbed = () => {
+    const url = chatUrlValue.trim();
+    if (!isRestreamChatUrl(url)) return;
+    setChatUrlDraft(url);
+    patch({ restreamChatUrl: url });
+  };
 
   const rtmpAtual = cfg?.rtmpUrl ?? "";
   const provider: "restream" | "custom" =
@@ -2224,7 +2254,7 @@ export default function App() {
         />
 
         {/* ------------------------------ centro ------------------------------ */}
-        <div className="col-center">
+        <div className={"col-center" + (bottomTab === "chat" ? " chat-open" : "")}>
           <div className="preview-card">
             <div className="preview-head">
               <span className="panel-title">Prévia</span>
@@ -2393,10 +2423,96 @@ export default function App() {
                 className="chat-holder"
                 style={{ display: bottomTab === "chat" ? "flex" : "none" }}
               >
-                <ChatDock
-                  token={cfg.restreamToken}
-                  onOpenSettings={() => setShowSettings(true)}
-                />
+                <div className="chat-embed-bar">
+                  <div className="segmented" role="tablist" aria-label="Modo do chat">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeChatMode === "interno"}
+                      className={activeChatMode === "interno" ? "active" : ""}
+                      onClick={() => setChatMode("interno")}
+                    >
+                      Interno
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeChatMode === "restream"}
+                      className={activeChatMode === "restream" ? "active" : ""}
+                      onClick={() => setChatMode("restream")}
+                    >
+                      Restream
+                    </button>
+                  </div>
+                  {activeChatMode === "restream" ? (
+                    <>
+                      <input
+                        className="input chat-embed-input"
+                        value={chatUrlValue}
+                        placeholder="https://chat.restream.io/embed?token=…"
+                        spellCheck={false}
+                        autoComplete="off"
+                        aria-label="URL do embed do chat do Restream"
+                        onChange={(e) => setChatUrlDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") abrirChatEmbed();
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="chat-btn"
+                        onClick={abrirChatEmbed}
+                        disabled={!isRestreamChatUrl(chatUrlValue)}
+                      >
+                        Abrir
+                      </button>
+                      <button
+                        type="button"
+                        className="chat-btn"
+                        title="Abre o painel do Restream no navegador"
+                        onClick={() =>
+                          invoke("open_restream").catch((e) => pushLog("warn", String(e)))
+                        }
+                      >
+                        Abrir no navegador
+                      </button>
+                      {chatUrlValue.trim() !== "" && !isRestreamChatUrl(chatUrlValue) ? (
+                        <span className="chat-embed-hint" role="status">
+                          URL inválida. Use https://chat.restream.io/embed?token=…
+                        </span>
+                      ) : null}
+                    </>
+                  ) : null}
+                </div>
+
+                {activeChatMode === "restream" ? (
+                  isRestreamChatUrl(cfg.restreamChatUrl) ? (
+                    <iframe
+                      className="chat-embed"
+                      src={cfg.restreamChatUrl}
+                      title="Chat do Restream"
+                      allow="clipboard-write"
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : (
+                    <div className="chat-embed-empty">
+                      <p>
+                        Cole a URL do embed do Restream (Chat Settings → Embed chat). Ela
+                        permite responder no chat.
+                      </p>
+                    </div>
+                  )
+                ) : null}
+
+                <div
+                  className="chat-internal"
+                  style={{ display: activeChatMode === "interno" ? "flex" : "none" }}
+                >
+                  <ChatDock
+                    token={cfg.restreamToken}
+                    onOpenSettings={() => setShowSettings(true)}
+                  />
+                </div>
               </div>
             </div>
           </div>
