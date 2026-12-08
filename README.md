@@ -22,8 +22,8 @@ o controle do FFmpeg ficam em Rust.
 ## Funcionalidades implementadas
 
 - **Cenas e fontes**: várias cenas (criar, duplicar, renomear, reordenar, excluir) e fontes de
-  monitor (DXGI/ddagrab), janela (PrintWindow), câmera (DirectShow), imagem, cor, mídia em loop,
-  texto, apresentação de slides e cena aninhada.
+  monitor (DXGI/ddagrab), janela/jogo (Windows Graphics Capture com reserva PrintWindow), câmera
+  (DirectShow), imagem, cor, mídia em loop, texto, apresentação de slides e cena aninhada.
 - **Overlays**: qualquer fonte sobre a base, com posição, tamanho, opacidade e filtros próprios.
 - **Mixer de áudio** em 48 kHz via WASAPI: som do computador (loopback) + microfone, com volumes,
   mute e **7 filtros por canal** — ganho, polaridade, expansor, compressor, limitador, equalizador
@@ -46,8 +46,9 @@ o controle do FFmpeg ficam em Rust.
 
 ## Limitações conhecidas
 
-- **Captura de jogo** depende de WGC (Windows Graphics Capture), que não está implementada. Use
-  captura de janela ou de monitor; o PrintWindow pode sair preto em jogos DirectX ou janelas com DRM.
+- **Captura de jogo** usa WGC (Windows Graphics Capture) quando disponível, com reserva PrintWindow;
+  este último pode sair preto em jogos DirectX ou janelas com DRM. No Windows 10 o WGC desenha uma
+  borda amarela ao redor da janela capturada (limitação do sistema, removível só no Windows 11).
 - **Fonte de navegador** (browser source) indisponível.
 - **Captura de áudio por aplicativo** indisponível. O áudio é uma mixagem única de computador +
   microfone, sem áudio por fonte nem multitrack.
@@ -118,8 +119,9 @@ npx.cmd tauri build    # instalador NSIS
 - **Twitch Erro #1000**: costuma ser do player, não da transmissão. Bitrate acima de ~6000 kbps,
   keyframe maior que 2 s ou cache/extensões do espectador. Baixe o bitrate, use keyframe de 2 s e
   teste em outra aba anônima.
-- **Janela preta**: o PrintWindow pode falhar em jogos DirectX ou janelas protegidas por DRM (e a
-  janela não pode estar minimizada). Capture o monitor inteiro ou escolha outra janela.
+- **Janela preta**: quando o WGC não está disponível, o PrintWindow pode falhar em jogos DirectX ou
+  janelas protegidas por DRM (e a janela não pode estar minimizada). Capture o monitor inteiro ou
+  escolha outra janela.
 - **MP4 sem índice (`moov`)**: se o app cair no meio da gravação, o MP4 pode não abrir. Prefira MKV
   (padrão) ou recupere com `ffmpeg -i entrada.mp4 -c copy saida.mkv`.
 - **Sem prévia ou sem som**: confira a fonte base da cena, o monitor escolhido e o medidor do mixer.

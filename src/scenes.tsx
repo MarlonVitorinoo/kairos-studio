@@ -91,7 +91,7 @@ export const SOURCE_MENU: Array<{ id: SourceMenuId; label: string; enabled: bool
   { id: "text", label: "Texto", enabled: true },
   { id: "media", label: "Mídia", enabled: true },
   { id: "browser", label: "Navegador", enabled: false },
-  { id: "game", label: "Captura de jogo", enabled: false },
+  { id: "game", label: "Captura de jogo", enabled: true },
   { id: "scene", label: "Cena", enabled: true },
   { id: "slides", label: "Apresentação de slides", enabled: true },
   { id: "appAudio", label: "Captura de áudio de aplicativo", enabled: false },

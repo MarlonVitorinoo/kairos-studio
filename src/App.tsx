@@ -1151,6 +1151,14 @@ export default function App() {
 
   /* ------------------------------- fontes ------------------------------ */
 
+  const abrirProps = useCallback((layer: Layer) => {
+    setSelectedLayerId(layer.id);
+    setRascunho({ ...layer });
+    setCorHex(layer.color);
+    setPropsErro("");
+    setPropsAberto(true);
+  }, []);
+
   const addLayer = useCallback(
     (kind: SceneKind, overrides?: Partial<Layer>): Layer => {
       setShowAddSource(false);
@@ -1229,6 +1237,13 @@ export default function App() {
         addLayer(id);
         return;
       }
+      if (id === "game") {
+        // Mesma camada de janela; o seletor de janelas abre no modal existente.
+        const win = sources.windows[0];
+        const layer = addLayer("window", { name: win ? `Jogo · ${win.title}` : "Jogo" });
+        abrirProps(layer);
+        return;
+      }
       if (id === "scene") {
         const outras = (cfg?.scenes ?? EMPTY_SCENES).filter(
           (s) => s.id !== cfg?.activeSceneId,
@@ -1242,7 +1257,7 @@ export default function App() {
         addLayer("scene", { sceneId: alvo.id, name: `Cena · ${alvo.name}` });
       }
     },
-    [addLayer, cameras, cfg, pushLog],
+    [addLayer, abrirProps, cameras, cfg, pushLog],
   );
 
   const removeLayer = useCallback(
@@ -1401,14 +1416,6 @@ export default function App() {
   );
 
   /* --------------------------- propriedades (modal) --------------------------- */
-
-  const abrirProps = useCallback((layer: Layer) => {
-    setSelectedLayerId(layer.id);
-    setRascunho({ ...layer });
-    setCorHex(layer.color);
-    setPropsErro("");
-    setPropsAberto(true);
-  }, []);
 
   const fecharProps = useCallback(() => {
     setPropsAberto(false);
@@ -3926,8 +3933,8 @@ export default function App() {
                       </div>
                     ) : null}
                     <p className="hint">
-                      A captura de janela funciona mesmo atrás do estúdio. Jogos em
-                      DirectX/protegidos podem exigir capturar a tela inteira.
+                      Usa Windows Graphics Capture quando disponível; se o jogo for
+                      protegido, use Captura de tela.
                     </p>
                     <div
                       className="list window-picker"
@@ -4643,11 +4650,13 @@ export default function App() {
                     className="hint"
                     title={
                       rascunho.kind === "window"
-                        ? "A janela é capturada com PrintWindow: funciona mesmo atrás do estúdio."
+                        ? "A janela usa Windows Graphics Capture quando disponível e PrintWindow como reserva."
                         : "O backend escolhe ddagrab automaticamente no Windows; não há ajuste manual por fonte."
                     }
                   >
-                    {rascunho.kind === "window" ? "PrintWindow (automático)" : "ddagrab (automático)"}
+                    {rascunho.kind === "window"
+                      ? "Windows Graphics Capture com reserva PrintWindow (automático)"
+                      : "ddagrab (automático)"}
                   </span>
                 </div>
                 <p className="hint">
