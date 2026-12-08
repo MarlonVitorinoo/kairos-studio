@@ -1,0 +1,126 @@
+========================================
+ Kairós Studio - Estudio de transmissao leve
+========================================
+
+O que e
+-------
+Um programa leve para transmitir a tela ou uma janela do jogo no TikTok LIVE,
+com o som do computador e o microfone misturados, e gravar um arquivo local ao
+mesmo tempo. Usa uma unica codificacao: o que vai ao ar e o que e gravado saem
+do mesmo processo.
+
+Feito para rodar bem em computadores modestos. Ele detecta a melhor placa de
+video disponivel (NVIDIA, AMD, Intel ou CPU) e usa automaticamente.
+
+
+Instalando
+----------
+1. Rode o instalador do Kairós Studio.
+2. Ele instala apenas para o seu usuario, sem pedir senha de administrador.
+3. Abra pelo atalho "Kairós Studio" no menu Iniciar.
+
+O FFmpeg ja vai junto. Voce nao precisa instalar mais nada.
+
+
+Como transmitir
+---------------
+1. Abra o Kairós Studio.
+2. Em "Fonte de video", escolha a tela ou a janela do jogo.
+3. Em "Audio", escolha o som do PC (saida) e o microfone (entrada).
+   Os medidores mostram se o som esta entrando.
+4. Em "Formato", escolha 1080x1920 ou 720x1280, 30 ou 60 fps e o bitrate.
+   4000 kbps e um bom comeco. Conexao instavel: 2500 a 3000.
+5. Em "Transmissao", cole a URL e a chave do TikTok.
+6. Em "Gravacao local", escolha a pasta. Padrao: Videos\KairosStudio.
+7. Clique em "Iniciar".
+
+
+Sobre a chave do TikTok (importante)
+------------------------------------
+O TikTok nao entrega chave de transmissao para qualquer conta. E preciso ter o
+recurso liberado: idade minima, numero de seguidores, regiao e aprovacao.
+
+Se a chave nao aparece no seu painel do TikTok, ainda nao foi liberada para a
+sua conta. Nao existe ajuste no computador que resolva isso.
+
+Enquanto isso, voce pode usar o Kairós Studio normalmente para GRAVAR a tela, e pode
+testar a transmissao de verdade com um servidor local (veja abaixo).
+
+
+Testando a transmissao sem a chave do TikTok
+--------------------------------------------
+O Kairós Studio vem com um servidor RTMP local (MediaMTX).
+
+1. Abra o Prompt de Comando e rode:
+
+   cd D:\JapaFlowStudio\JapaLive\tools\mediamtx
+   mediamtx.exe
+
+   Deixe essa janela aberta.
+
+2. No Kairós Studio, em "Transmissao", use:
+   URL:   rtmp://127.0.0.1:1935/live
+   Chave: teste
+
+3. Clique em Iniciar. O status deve ficar "Transmitindo ao vivo".
+
+4. Para assistir, em outro Prompt:
+
+   D:\JapaFlowStudio\JapaLive\tools\ffmpeg-9.1-essentials_build\bin\ffplay.exe rtmp://127.0.0.1:1935/live/teste
+
+Se a imagem aparecer, todo o caminho de transmissao esta funcionando. Falta
+apenas a chave oficial do TikTok.
+
+
+Teste automatico (opcional)
+---------------------------
+Para conferir se a sua maquina esta tudo certo, abra o Prompt e rode:
+
+   KairosStudio.exe --selftest --seconds 12 --out D:\teste
+
+Ele mostra monitores, janelas, audio e encoder escolhido, grava um arquivo de
+teste e valida o resultado. O relatorio fica em D:\teste\selftest.log.
+
+
+Problemas comuns
+----------------
+"Informe a URL e a chave do TikTok, ou ative a gravacao local."
+   Voce clicou em Iniciar sem destino. Cole a chave ou marque a gravacao.
+
+A janela escolhida nao esta mais disponivel
+   A janela foi fechada. Escolha de novo na lista.
+
+Transmissao caiu / reconectando
+   O app tenta reconectar sozinho ate 5 vezes (2, 4, 8, 15 e 30 segundos).
+   Se as 5 falharem, confira a internet, a URL e a chave.
+
+Video travado ou com quadros perdidos
+   Reduza o bitrate ou use 720x1280 a 30 fps.
+
+Sem som na transmissao
+   Confira se o medidor do "som do PC" se mexe. Se nao mexer, escolha outra
+   saida de audio. Fones USB as vezes aparecem com outro nome.
+
+Arquivo de gravacao nao abre
+   As gravacoes ficam em .mkv (mais seguro contra queda de energia). Se algum
+   player nao abrir, use o VLC.
+
+
+Onde ficam as configuracoes
+---------------------------
+%APPDATA%\KairosStudio\config.json
+
+Na primeira execucao, a config antiga de %APPDATA%\JapaLive e copiada
+automaticamente. A pasta antiga nao e apagada.
+
+A chave do TikTok fica guardada nesse arquivo, em texto simples, apenas no seu
+computador. Nao compartilhe esse arquivo.
+
+
+O que ainda nao existe nesta versao
+-----------------------------------
+- Uma cena apenas (sem troca de cena, webcam, logo ou sobreposicao).
+- Sem chat e sem alertas na tela.
+- Sem atalhos globais.
+
+Esses itens estao previstos para as proximas versoes.

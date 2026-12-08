@@ -1,0 +1,75 @@
+.ctx-menu {
+  position: fixed;
+  z-index: 60;
+  min-width: 208px;
+  padding: 5px 0;
+  background: #1b1e26;
+  border: 1px solid #383d4a;
+  border-radius: 6px;
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.55),
+    0 2px 8px rgba(0, 0, 0, 0.4);
+  font-size: 13px;
+  color: #e6e9ef;
+  user-select: none;
+  outline: none;
+}
+
+.ctx-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 14px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+
+.ctx-item:hover:not(:disabled),
+.ctx-item:focus-visible {
+  background: #2c3242;
+  outline: none;
+}
+
+.ctx-item:focus-visible {
+  box-shadow: inset 0 0 0 1px #3d86c6;
+}
+
+.ctx-item:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.ctx-item.danger:hover {
+  background: rgba(254, 44, 85, 0.16);
+  color: #ff6b8a;
+}
+
+.ctx-icon {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  color: #9aa4b2;
+  flex: none;
+}
+
+.ctx-label {
+  flex: 1;
+  white-space: nowrap;
+}
+
+.ctx-shortcut {
+  color: #7f8899;
+  font-size: 12px;
+}
+
+.ctx-sep {
+  height: 1px;
+  margin: 5px 0;
+  background: #2f3542;
+}

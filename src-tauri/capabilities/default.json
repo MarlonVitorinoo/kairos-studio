@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Permissões padrão do Kairós Studio",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}
