@@ -1,0 +1,74 @@
+# ESTADO.md
+
+Estado do projeto **Kairós Studio** em 08/12/2026.
+Repositório `kairos-studio` (GitHub, privado) — branch `main`.
+Último commit: `3a5d8a1` (`docs: créditos do criador`).
+
+> Regra deste documento: nada de tokens, chaves, conteúdo de config ou URLs com token.
+> Cada item abaixo é marcado como **comprovado** (verificado em código/execução) ou **em andamento** (não concluído).
+
+## Resumo
+
+Kairós Studio é um estúdio de live para Windows: **Tauri 2 + React 19 + Rust + FFmpeg**, focado em Restream/TikTok.
+
+## Comprovado no código (funcionando)
+
+- Captura de tela (ddagrab), captura de janela (PrintWindow) e captura de jogo via WGC com fallback.
+- Prévia MJPEG em 720/960 px, transmissão RTMP + gravação MKV/MP4, reconexão, estatísticas.
+- Cenas múltiplas, cena aninhada, overlays, enquadramento.
+- Fontes imagem/cor/texto/mídia/câmera (backend), apresentação de slides.
+- Mixer WASAPI 48 kHz, 7 filtros de áudio, filtros de vídeo por fonte (corte/chroma/cor).
+- Atalhos globais via `RegisterHotKey`.
+- Chat Restream por WebSocket + embed oficial do Restream no painel Chat.
+- Rename Kairós Studio, migração `%APPDATA%\JapaLive` → `%APPDATA%\KairosStudio`, ícone wordmark no exe.
+- Instalador NSIS PT-BR gerado.
+
+## Erros / limitações conhecidas (honesto)
+
+- Captura de jogo pode sair preta em jogos com DRM/proteção (usar Captura de tela).
+- Borda amarela do WGC no Windows 10.
+- Navegador (browser source) ainda não concluído.
+- Captura de áudio por fonte não existe (o mixer é desktop + mic).
+- Sem studio mode, transições, replay buffer, multiview, projetor ou câmera virtual.
+- Envio pelo WebSocket público do Restream não existe (o embed cobre).
+- Twitch Erro #1000: bitrate > ~6000 kbps, keyframe > 2 s ou cache/extensões do espectador.
+- Imagens de slideshow de tamanhos diferentes podem falhar no concat demuxer.
+- `%APPDATA%` antigo foi preservado em `D:\JapaFlowStudio\backup`.
+- npm-cache de ~425 MB segue no C (processos node de outro projeto em uso); o cache novo aponta para E.
+
+## Em andamento / pendente
+
+- **Fonte Navegador (browser source)** — sessões de execução sem conclusão até agora. *(Verificado: não existe `browser.rs` e não há "Navegador" em `App.tsx`.)*
+- Commit da captura WGC + atualização do README. *(Verificado: o README ainda diz que WGC não está implementada; há alterações não commitadas em `src-tauri/Cargo.toml`, `src-tauri/src/wincap.rs`, `src/App.tsx` e `src/scenes.tsx`.)*
+- Esconder painéis Transmissão/Gravação da coluna direita (mover só para Configurações).
+- Habilitar “Dispositivo de captura de vídeo” na UI.
+- Captura de áudio por fonte.
+- Créditos “Marlon Vitorino” dentro do app.
+- Build/instalador final e push.
+
+## Bloqueios externos
+
+- Fila/limite do modelo gratuito.
+- Sessões filhas de subagente presas.
+- Nenhum código novo entrou desde o commit `3a5d8a1`.
+
+## Próximos passos priorizados
+
+A mesma fila acima (Em andamento / pendente), na ordem listada.
+
+## Como validar
+
+```powershell
+cargo test --lib
+npx.cmd tsc --noEmit
+npx.cmd tauri build
+```
+
+Com `TMP`/`TEMP` apontando para E.
+
+## Onde encontrar
+
+- `README.md`
+- `docs/ARQUITETURA.md`
+- `CREDITS.md`
+- Instalador: `src-tauri\target\release\bundle\nsis\`
