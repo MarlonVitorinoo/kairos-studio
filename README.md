@@ -124,4 +124,8 @@ npx.cmd tauri build    # instalador NSIS
   (padrão) ou recupere com `ffmpeg -i entrada.mp4 -c copy saida.mkv`.
 - **Sem prévia ou sem som**: confira a fonte base da cena, o monitor escolhido e o medidor do mixer.
   Para um diagnóstico sem interface:
-  `KairosStudio.exe --selftest --seconds 12 --out .\teste`.
+  `KairosStudio.exe --selftest --seconds 12 --out .\teste`
+
+## Créditos
+
+Criado por **Marlon Vitorino** ([GitHub](https://github.com/MarlonVitorinoo)). Veja [`CREDITS.md`](CREDITS.md) para os agradecimentos às comunidades open-source..
