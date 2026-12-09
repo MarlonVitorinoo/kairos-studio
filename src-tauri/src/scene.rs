@@ -10,6 +10,8 @@ use std::path::{Path, PathBuf};
 
 pub const SCREEN: &str = "screen";
 pub const WINDOW: &str = "window";
+/// Fonte Navegador: webview embutido, capturado como feed TCP.
+pub const BROWSER: &str = "browser";
 pub const CAMERA: &str = "camera";
 pub const IMAGE: &str = "image";
 pub const COLOR: &str = "color";
@@ -87,6 +89,8 @@ pub struct Layer {
     pub height: u32,
     pub monitor_index: u32,
     pub window_hwnd: u64,
+    /// URL da fonte Navegador (`kind == BROWSER`).
+    pub url: String,
     pub device_id: String,
     /// Cena referenciada quando `kind == NESTED`.
     pub scene_id: String,
@@ -116,6 +120,7 @@ impl Default for Layer {
             height: 0,
             monitor_index: 0,
             window_hwnd: 0,
+            url: String::new(),
             device_id: String::new(),
             scene_id: String::new(),
             path: String::new(),
@@ -178,8 +183,9 @@ pub struct ScenePlan {
     pub inputs: Vec<Vec<String>>,
     pub filter: String,
     pub base_label: String,
-    /// Presente quando a base é uma janela: o FFmpeg recebe o feed via TCP.
-    pub window_feed: Option<WindowFeedSpec>,
+    /// Feeds de captura (janela/navegador) que o FFmpeg lê via TCP, cada um
+    /// com o token que aparece em `inputs` até ser trocado pela URL.
+    pub window_feeds: Vec<WindowFeedSpec>,
 }
 
 /// Converte `#RRGGBB` para o formato aceito pelo FFmpeg (`0xRRGGBB`).
@@ -275,8 +281,75 @@ fn slideshow_list(dir: &Path, secs: u32) -> Result<(Vec<PathBuf>, String), Strin
     Ok((images, list))
 }
 
+/// Dimensões do feed de captura: alvo limitado à largura do canvas e fps
+/// reduzido em capturas grandes (a mesma regra da janela).
+fn feed_size(native_w: u32, native_h: u32, cw: u32, fps: u32) -> (u32, u32, u32) {
+    let native_w = native_w.max(2);
+    let native_h = native_h.max(2);
+    let cap_w = (native_w.min(cw.max(2)) & !1).max(2);
+    let cap_h = (((native_h as f32 * cap_w as f32 / native_w as f32).round() as u32) & !1).max(2);
+    let capture_fps = if native_w.saturating_mul(native_h) > 1280 * 720 {
+        fps.min(30)
+    } else {
+        fps
+    };
+    (cap_w, cap_h, capture_fps)
+}
+
+/// Entrada rawvideo do FFmpeg lendo o feed TCP do token.
+fn rawvideo_input(spec: &WindowFeedSpec) -> Vec<String> {
+    vec![
+        "-f".into(),
+        "rawvideo".into(),
+        "-pixel_format".into(),
+        "bgra".into(),
+        "-video_size".into(),
+        format!("{}x{}", spec.width, spec.height),
+        "-framerate".into(),
+        spec.fps.to_string(),
+        "-i".into(),
+        spec.token.clone(),
+    ]
+}
+
+/// Valida a fonte Navegador e devolve o webview registrado.
+fn browser_info(layer: &Layer) -> Result<crate::browser::BrowserInfo, String> {
+    let url = layer.url.trim();
+    if url.is_empty() {
+        return Err("Informe uma URL para a fonte Navegador.".to_string());
+    }
+    if crate::browser::http_url(url).is_none() {
+        return Err("Use uma URL http(s) válida para a fonte Navegador.".to_string());
+    }
+    crate::browser::info(&layer.id)
+        .ok_or_else(|| "O navegador desta fonte ainda não está pronto.".to_string())
+}
+
+/// Feed da fonte Navegador com as dimensões reais do webview.
+fn browser_feed(
+    info: crate::browser::BrowserInfo,
+    index: usize,
+    cw: u32,
+    fps: u32,
+) -> WindowFeedSpec {
+    let native_w = info.width.max(2);
+    let native_h = info.height.max(2);
+    let (width, height, fps) = feed_size(native_w, native_h, cw, fps);
+    WindowFeedSpec {
+        token: crate::wincap::feed_token(index),
+        hwnd: info.hwnd,
+        native_width: native_w,
+        native_height: native_h,
+        width,
+        height,
+        fps,
+        keep_last: true,
+    }
+}
+
 /// Monta as entradas e o `filter_complex` da cena. A fonte de janela é
-/// resolvida pelo `window_hwnd` da própria camada base.
+/// resolvida pelo `window_hwnd` da própria camada base; o navegador, pelo
+/// registro em `crate::browser`.
 pub fn plan(
     scene: &Scene,
     canvas: Canvas,
@@ -298,10 +371,15 @@ pub fn plan(
         .layers
         .iter()
         .position(|l| {
-            l.visible && (l.kind == SCREEN || l.kind == WINDOW || l.kind == COLOR || l.kind == MEDIA)
+            l.visible
+                && (l.kind == SCREEN
+                    || l.kind == WINDOW
+                    || l.kind == BROWSER
+                    || l.kind == COLOR
+                    || l.kind == MEDIA)
         })
         .ok_or_else(|| {
-            "A cena precisa de uma fonte de tela, janela, cor ou mídia para servir de base."
+            "A cena precisa de uma fonte de tela, janela, navegador, cor ou mídia para servir de base."
                 .to_string()
         })?;
 
@@ -309,7 +387,7 @@ pub fn plan(
 
     let mut inputs: Vec<Vec<String>> = Vec::new();
     let mut filter = String::new();
-    let mut window_feed = None;
+    let mut window_feeds: Vec<WindowFeedSpec> = Vec::new();
 
     match base.kind.as_str() {
         SCREEN => {
@@ -338,34 +416,27 @@ pub fn plan(
             // Captura via PrintWindow (funciona ocluída) servida por TCP local.
             let native_w = janela.width.max(2);
             let native_h = janela.height.max(2);
-            let cap_w = (native_w.min(cw.max(2)) & !1).max(2);
-            let cap_h = (((native_h as f32 * cap_w as f32 / native_w as f32).round() as u32) & !1)
-                .max(2);
-            let capture_fps = if native_w.saturating_mul(native_h) > 1280 * 720 {
-                fps.min(30)
-            } else {
-                fps
-            };
-            inputs.push(vec![
-                "-f".into(),
-                "rawvideo".into(),
-                "-pixel_format".into(),
-                "bgra".into(),
-                "-video_size".into(),
-                format!("{cap_w}x{cap_h}"),
-                "-framerate".into(),
-                capture_fps.to_string(),
-                "-i".into(),
-                crate::wincap::FEED_TOKEN.into(),
-            ]);
-            window_feed = Some(crate::wincap::WindowFeedSpec {
+            let (width, height, capture_fps) = feed_size(native_w, native_h, cw, fps);
+            let spec = WindowFeedSpec {
+                token: crate::wincap::feed_token(window_feeds.len()),
                 hwnd: base.window_hwnd,
                 native_width: native_w,
                 native_height: native_h,
-                width: cap_w,
-                height: cap_h,
+                width,
+                height,
                 fps: capture_fps,
-            });
+                keep_last: false,
+            };
+            inputs.push(rawvideo_input(&spec));
+            window_feeds.push(spec);
+            filter.push_str("[0:v]format=bgra,");
+            append_base_fit(&mut filter, cw, ch, fit_mode, Some(fps));
+        }
+        BROWSER => {
+            let info = browser_info(base)?;
+            let spec = browser_feed(info, window_feeds.len(), cw, fps);
+            inputs.push(rawvideo_input(&spec));
+            window_feeds.push(spec);
             filter.push_str("[0:v]format=bgra,");
             append_base_fit(&mut filter, cw, ch, fit_mode, Some(fps));
         }
@@ -492,6 +563,17 @@ pub fn plan(
                     format!("color=c={hex}:s={w}x{h}:r={fps}"),
                 ]
             }
+            BROWSER => {
+                // URL vazia no overlay é só uma camada ainda não configurada.
+                if layer.url.trim().is_empty() {
+                    continue;
+                }
+                let info = browser_info(layer)?;
+                let spec = browser_feed(info, window_feeds.len(), cw, fps);
+                let args = rawvideo_input(&spec);
+                window_feeds.push(spec);
+                args
+            }
             _ => continue,
         };
 
@@ -581,6 +663,7 @@ pub fn plan(
     let base_label = match base.kind.as_str() {
         SCREEN => format!("Tela {}", base.monitor_index + 1),
         WINDOW => "Janela".to_string(),
+        BROWSER => "Navegador".to_string(),
         MEDIA => "Mídia".to_string(),
         _ => "Cor".to_string(),
     };
@@ -589,7 +672,7 @@ pub fn plan(
         inputs,
         filter,
         base_label,
-        window_feed,
+        window_feeds,
     })
 }
 
@@ -1271,6 +1354,148 @@ mod tests {
         match result {
             Err(error) => assert!(error.contains("não está mais aberta")),
             Ok(_) => panic!("janela fechada deveria falhar"),
+        }
+    }
+
+    fn browser_layer(id: &str, url: &str) -> Layer {
+        Layer {
+            id: id.to_string(),
+            kind: BROWSER.to_string(),
+            url: url.to_string(),
+            ..Layer::default()
+        }
+    }
+
+    #[test]
+    fn navegador_como_base_gera_feed_com_token() {
+        crate::browser::register("nav-base", 4242, 640, 360);
+        let scene = Scene {
+            layers: vec![browser_layer("nav-base", "https://example.com")],
+            ..Scene::default()
+        };
+
+        let p = plan(
+            &scene,
+            Canvas {
+                width: 1920,
+                height: 1080,
+            },
+            30,
+            "fit",
+            &text_dir("nav-base"),
+        )
+        .unwrap();
+
+        assert_eq!(p.window_feeds.len(), 1);
+        let feed = &p.window_feeds[0];
+        assert_eq!(feed.token, "__KAIROS_FEED_0__");
+        assert_eq!(feed.hwnd, 4242);
+        assert_eq!((feed.native_width, feed.native_height), (640, 360));
+        assert_eq!((feed.width, feed.height), (640, 360));
+        assert!(feed.keep_last);
+        assert_eq!(p.inputs.len(), 1);
+        assert!(p.inputs[0].iter().any(|a| a == "__KAIROS_FEED_0__"));
+        assert!(p.filter.contains("[0:v]format=bgra,"));
+        assert_eq!(p.base_label, "Navegador");
+    }
+
+    #[test]
+    fn navegador_como_overlay_gera_feed_extra_sem_quebrar_a_base() {
+        crate::browser::register("nav-fundo", 1111, 1920, 1080);
+        crate::browser::register("nav-overlay", 2222, 320, 180);
+        let scene = Scene {
+            layers: vec![
+                browser_layer("nav-fundo", "https://example.com"),
+                Layer {
+                    x: 10,
+                    y: 20,
+                    width: 320,
+                    height: 180,
+                    ..browser_layer("nav-overlay", "https://example.org")
+                },
+            ],
+            ..Scene::default()
+        };
+
+        let p = plan(
+            &scene,
+            Canvas {
+                width: 1920,
+                height: 1080,
+            },
+            30,
+            "fit",
+            &text_dir("nav-overlay"),
+        )
+        .unwrap();
+
+        assert_eq!(p.window_feeds.len(), 2);
+        assert_eq!(p.window_feeds[0].token, "__KAIROS_FEED_0__");
+        assert_eq!(p.window_feeds[0].hwnd, 1111);
+        assert_eq!(p.window_feeds[1].token, "__KAIROS_FEED_1__");
+        assert_eq!(p.window_feeds[1].hwnd, 2222);
+        assert_eq!(
+            (p.window_feeds[1].width, p.window_feeds[1].height),
+            (320, 180)
+        );
+        assert_eq!(p.inputs.len(), 2);
+        assert!(p.filter.contains("[1:v]"));
+        assert!(p.filter.contains("overlay=10:20"));
+        let tokens = p
+            .inputs
+            .iter()
+            .flatten()
+            .filter(|a| a.starts_with("__KAIROS_FEED_"))
+            .count();
+        assert_eq!(tokens, 2);
+    }
+
+    #[test]
+    fn navegador_sem_url_retorna_erro() {
+        crate::browser::register("nav-sem-url", 3333, 320, 240);
+        let scene = Scene {
+            layers: vec![browser_layer("nav-sem-url", "  ")],
+            ..Scene::default()
+        };
+
+        let result = plan(
+            &scene,
+            Canvas {
+                width: 720,
+                height: 1280,
+            },
+            30,
+            "fit",
+            &text_dir("nav-sem-url"),
+        );
+
+        match result {
+            Err(error) => assert_eq!(error, "Informe uma URL para a fonte Navegador."),
+            Ok(_) => panic!("navegador sem URL deveria falhar"),
+        }
+    }
+
+    #[test]
+    fn navegador_sem_hwnd_retorna_erro() {
+        let scene = Scene {
+            layers: vec![browser_layer("nav-sem-hwnd", "https://example.com")],
+            ..Scene::default()
+        };
+
+        let result = plan(
+            &scene,
+            Canvas {
+                width: 720,
+                height: 1280,
+            },
+            30,
+            "fit",
+            &text_dir("nav-sem-hwnd"),
+        );
+
+        match result {
+            Err(error) => assert_eq!(error, "O navegador desta fonte ainda não está pronto."),
+            Ok(_) => panic!("navegador sem hwnd deveria falhar"),
         }
     }
 

@@ -49,11 +49,15 @@ use windows::Win32::UI::HiDpi::{
     SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
 };
 
-/// Marcador trocado pela URL real do feed em `ffmpeg`/`preview`/`engine`.
-pub const FEED_TOKEN: &str = "__KAIROS_WINDOW_FEED__";
+/// Token único do feed `index` no grafo, trocado pela URL real antes do FFmpeg.
+pub fn feed_token(index: usize) -> String {
+    format!("__KAIROS_FEED_{index}__")
+}
 
 #[derive(Clone, Debug)]
 pub struct WindowFeedSpec {
+    /// Marcador deste feed no grafo; `start_feeds` o troca pela URL TCP.
+    pub token: String,
     pub hwnd: u64,
     /// Retângulo da janela (o mesmo de `sources::find_window`).
     pub native_width: u32,
@@ -63,6 +67,9 @@ pub struct WindowFeedSpec {
     pub height: u32,
     /// Fps de captura (pode ser menor que o fps de saída).
     pub fps: u32,
+    /// Mantém o último frame quando a captura para (navegador não tem
+    /// PrintWindow útil); janelas caem no fallback.
+    pub keep_last: bool,
 }
 
 pub struct WindowFeed {
@@ -131,6 +138,28 @@ pub fn start(spec: &WindowFeedSpec) -> Result<WindowFeed, String> {
         stop,
         join: Some(join),
     })
+}
+
+/// Sobe todos os feeds e troca cada token pela URL TCP correspondente em `args`.
+/// Os feeds precisam continuar vivos enquanto o FFmpeg roda.
+pub fn start_feeds(specs: &[WindowFeedSpec], args: &mut [String]) -> Result<Vec<WindowFeed>, String> {
+    let mut feeds = Vec::with_capacity(specs.len());
+    for spec in specs {
+        feeds.push(start(spec)?);
+    }
+    for (spec, feed) in specs.iter().zip(feeds.iter()) {
+        replace_token(args, &spec.token, feed.url());
+    }
+    Ok(feeds)
+}
+
+/// Troca `token` por `url` em `args` (puro, para testar sem abrir feeds).
+fn replace_token(args: &mut [String], token: &str, url: &str) {
+    for arg in args.iter_mut() {
+        if arg == token {
+            *arg = url.to_string();
+        }
+    }
 }
 
 fn serve(mut stream: TcpStream, spec: &WindowFeedSpec, stop: &AtomicBool) -> std::io::Result<()> {
@@ -372,6 +401,11 @@ impl Source {
                         "[captura] WGC indisponível para hwnd={}: {error}; usando PrintWindow",
                         spec.hwnd
                     );
+                    // Navegador não tem PrintWindow útil: devolve None para o
+                    // serve tentar o WGC de novo em vez de fixar o fallback.
+                    if spec.keep_last {
+                        return None;
+                    }
                 }
             }
         }
@@ -426,6 +460,8 @@ struct WgcCapture {
     /// DIB alvo no tamanho do `WindowFeedSpec`; o frame do WGC é escalado nele.
     target: Surface,
     len: usize,
+    /// Feeds do navegador mantêm o último frame em vez de cair no PrintWindow.
+    keep_last: bool,
 }
 
 impl WgcCapture {
@@ -540,6 +576,7 @@ impl WgcCapture {
                 shared,
                 target,
                 len,
+                keep_last: spec.keep_last,
             })
         }
     }
@@ -550,12 +587,19 @@ impl WgcCapture {
             Ok(state) => state,
             Err(_) => return None,
         };
-        if state.dead || state.last_frame.elapsed() > WGC_STALE {
+        if state.dead {
             return None;
         }
-        if let Some(source) = state.frame.take() {
-            let (width, height) = (state.width, state.height);
-            drop(state);
+        let stale = state.last_frame.elapsed() > WGC_STALE;
+        if stale && !self.keep_last {
+            return None;
+        }
+        let source = state
+            .frame
+            .take()
+            .map(|frame| (frame, state.width, state.height));
+        drop(state);
+        if let Some((source, width, height)) = source {
             self.blit(&source, width, height);
         }
         Some(unsafe { std::slice::from_raw_parts(self.target.bits, self.len) })
@@ -786,7 +830,18 @@ fn is_black(bits: *const u8, width: u32, height: u32) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{copy_rows, is_black};
+    use super::{copy_rows, is_black, replace_token};
+
+    #[test]
+    fn troca_o_token_pela_url() {
+        let mut args = vec![
+            "-i".to_string(),
+            "__KAIROS_FEED_0__".to_string(),
+            "-map".to_string(),
+        ];
+        replace_token(&mut args, "__KAIROS_FEED_0__", "tcp://127.0.0.1:9");
+        assert_eq!(args, ["-i", "tcp://127.0.0.1:9", "-map"]);
+    }
 
     #[test]
     fn buffer_preto_e_detectado() {

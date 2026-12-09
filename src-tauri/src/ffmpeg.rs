@@ -20,8 +20,8 @@ pub struct Pipeline {
     pub record_path: Option<PathBuf>,
     pub target_label: String,
     pub destination: String,
-    /// Quando a base é uma janela, o feed que precisa estar no ar antes do FFmpeg.
-    pub window_feed: Option<scene::WindowFeedSpec>,
+    /// Feeds (janela/navegador) que precisam estar no ar antes do FFmpeg.
+    pub window_feeds: Vec<scene::WindowFeedSpec>,
 }
 
 pub fn find_ffmpeg() -> Option<PathBuf> {
@@ -372,7 +372,10 @@ pub fn build_pipeline(
         record_path,
         target_label,
         destination,
-        window_feed: scene_plan.as_ref().and_then(|p| p.window_feed.clone()),
+        window_feeds: scene_plan
+            .as_ref()
+            .map(|p| p.window_feeds.clone())
+            .unwrap_or_default(),
     })
 }
 

@@ -13,7 +13,7 @@ pub const PREVIEW_PORT: u16 = 47810;
 
 struct Inner {
     child: Mutex<Option<Child>>,
-    window_feed: Mutex<Option<crate::wincap::WindowFeed>>,
+    window_feeds: Mutex<Vec<crate::wincap::WindowFeed>>,
     latest: Arc<Mutex<Vec<u8>>>,
     ffmpeg: Option<PathBuf>,
     http_started: AtomicBool,
@@ -29,7 +29,7 @@ impl PreviewManager {
         Self {
             inner: Arc::new(Inner {
                 child: Mutex::new(None),
-                window_feed: Mutex::new(None),
+                window_feeds: Mutex::new(Vec::new()),
                 latest: Arc::new(Mutex::new(Vec::new())),
                 ffmpeg,
                 http_started: AtomicBool::new(false),
@@ -61,7 +61,6 @@ impl PreviewManager {
                             for (name, value) in [
                                 ("Content-Type", "image/jpeg"),
                                 ("Cache-Control", "no-store, max-age=0"),
-                                ("Access-Control-Allow-Origin", "*"),
                             ] {
                                 if let Ok(header) =
                                     Header::from_bytes(name.as_bytes(), value.as_bytes())
@@ -84,7 +83,7 @@ impl PreviewManager {
             let _ = child.kill();
             let _ = child.wait();
         }
-        self.inner.window_feed.lock().take();
+        self.inner.window_feeds.lock().clear();
         self.inner.latest.lock().clear();
     }
 
@@ -167,29 +166,16 @@ impl PreviewManager {
             Err(_) => return,
         };
 
-        // A janela é capturada aqui (PrintWindow) e servida por TCP ao FFmpeg.
-        let feed = match plan.window_feed.as_ref() {
-            Some(spec) => match crate::wincap::start(spec) {
-                Ok(feed) => Some(feed),
-                Err(_) => return,
-            },
-            None => None,
+        // Janelas/navegadores são capturados aqui e servidos por TCP ao FFmpeg.
+        let mut input_args: Vec<String> = plan.inputs.iter().flatten().cloned().collect();
+        let feeds = match crate::wincap::start_feeds(&plan.window_feeds, &mut input_args) {
+            Ok(feeds) => feeds,
+            Err(_) => return,
         };
 
         let mut command = Command::new(ffmpeg);
         command.args(["-hide_banner", "-loglevel", "error"]);
-        for input in &plan.inputs {
-            for arg in input {
-                if arg == crate::wincap::FEED_TOKEN {
-                    match feed.as_ref() {
-                        Some(feed) => command.arg(feed.url()),
-                        None => return,
-                    };
-                } else {
-                    command.arg(arg);
-                }
-            }
-        }
+        command.args(&input_args);
         command
             .arg("-filter_complex")
             .arg(&plan.filter)
@@ -210,7 +196,7 @@ impl PreviewManager {
             return;
         };
         *self.inner.child.lock() = Some(child);
-        *self.inner.window_feed.lock() = feed;
+        *self.inner.window_feeds.lock() = feeds;
 
         let latest = self.inner.latest.clone();
         thread::Builder::new()

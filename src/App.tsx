@@ -81,6 +81,16 @@ function isRestreamChatUrl(value: string): boolean {
   }
 }
 
+/** A fonte Navegador aceita apenas endereços http(s). */
+function isHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 interface RestreamChannel {
   id: number;
   platformId: number;
@@ -373,6 +383,8 @@ function layerSubtitle(layer: Layer, sources: Sources, scenes: Scene[]): string 
     case "image":
     case "media":
       return layer.path ? layer.path.split(/[\\/]/).pop() || layer.path : "Sem arquivo";
+    case "browser":
+      return layer.url.trim() || "Sem URL";
     case "slideshow":
       return layer.path
         ? `${layer.path.split(/[\\/]/).filter(Boolean).pop() || layer.path} · ${layer.slideSecs}s`
@@ -1237,6 +1249,10 @@ export default function App() {
         addLayer(id);
         return;
       }
+      if (id === "browser") {
+        abrirProps(addLayer("browser"));
+        return;
+      }
       if (id === "game") {
         // Mesma camada de janela; o seletor de janelas abre no modal existente.
         const win = sources.windows[0];
@@ -1362,7 +1378,7 @@ export default function App() {
       if (layer?.visible && isBase) {
         pushLog(
           "warn",
-          "Uma cena precisa de uma fonte de tela, janela, cor ou mídia visível como base.",
+          "Uma cena precisa de uma fonte de tela, janela, cor, mídia ou navegador visível como base.",
         );
       }
       mutateConfig((prev) => {
@@ -1431,6 +1447,10 @@ export default function App() {
     if (!rascunho) return;
     if (rascunho.width % 2 || rascunho.height % 2) {
       setPropsErro("Largura e altura precisam ser pares (o encoder exige).");
+      return;
+    }
+    if (rascunho.kind === "browser" && !isHttpUrl(rascunho.url)) {
+      setPropsErro("A URL do navegador precisa começar com http:// ou https://.");
       return;
     }
     updateLayer(rascunho.id, rascunho);
@@ -1602,8 +1622,10 @@ export default function App() {
         ? `Cor ${baseLayer.color.toUpperCase()}`
         : baseLayer.kind === "media"
           ? (baseLayer.path.split(/[\\/]/).pop() || "Mídia")
-          : (sources.windows.find((w) => w.hwnd === baseLayer.windowHwnd)?.title ??
-            "Janela sem título")
+          : baseLayer.kind === "browser"
+            ? (baseLayer.url.trim() || "Navegador sem URL")
+            : (sources.windows.find((w) => w.hwnd === baseLayer.windowHwnd)?.title ??
+              "Janela sem título")
     : "Sem fonte de base";
 
   const primaryLabel = hasStreamTarget
@@ -1997,8 +2019,8 @@ export default function App() {
               <>
                 {baseLayer ? null : (
                   <p className="hint warn-text">
-                    Sem fonte de base: adicione captura de monitor, janela ou cor para gerar a
-                    prévia.
+                    Sem fonte de base: adicione captura de monitor, janela, cor, mídia ou
+                    navegador para gerar a prévia.
                   </p>
                 )}
                 <ul
@@ -4269,6 +4291,25 @@ export default function App() {
                     <p className="hint">
                       As fontes desta cena entram na composição. A posição/tamanho do grupo ainda
                       não é aplicada.
+                    </p>
+                  </div>
+                </div>
+              ) : null}
+
+              {rascunho.kind === "browser" ? (
+                <div className="props-row props-row-wide">
+                  <span>Navegador</span>
+                  <div className="field">
+                    <input
+                      className="input"
+                      value={rascunho.url}
+                      placeholder="https://..."
+                      aria-label="URL da página do navegador"
+                      spellCheck={false}
+                      onChange={(e) => alterarRascunho({ url: e.target.value })}
+                    />
+                    <p className="hint">
+                      Apenas endereços http:// ou https:// são aceitos.
                     </p>
                   </div>
                 </div>

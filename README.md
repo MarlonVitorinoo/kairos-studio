@@ -22,8 +22,9 @@ o controle do FFmpeg ficam em Rust.
 ## Funcionalidades implementadas
 
 - **Cenas e fontes**: várias cenas (criar, duplicar, renomear, reordenar, excluir) e fontes de
-  monitor (DXGI/ddagrab), janela/jogo (Windows Graphics Capture com reserva PrintWindow), câmera
-  (DirectShow), imagem, cor, mídia em loop, texto, apresentação de slides e cena aninhada.
+- **Fontes**: monitor (DXGI/ddagrab), janela/jogo (Windows Graphics Capture com reserva PrintWindow),
+  navegador (WebView2), câmera (DirectShow), imagem, cor, mídia em loop, texto, apresentação de
+  slides e cena aninhada.
 - **Overlays**: qualquer fonte sobre a base, com posição, tamanho, opacidade e filtros próprios.
 - **Mixer de áudio** em 48 kHz via WASAPI: som do computador (loopback) + microfone, com volumes,
   mute e **7 filtros por canal** — ganho, polaridade, expansor, compressor, limitador, equalizador
@@ -49,7 +50,8 @@ o controle do FFmpeg ficam em Rust.
 - **Captura de jogo** usa WGC (Windows Graphics Capture) quando disponível, com reserva PrintWindow;
   este último pode sair preto em jogos DirectX ou janelas com DRM. No Windows 10 o WGC desenha uma
   borda amarela ao redor da janela capturada (limitação do sistema, removível só no Windows 11).
-- **Fonte de navegador** (browser source) indisponível.
+- **Fonte de navegador** roda em uma janela WebView2 fora da tela e é capturada como qualquer fonte
+  de vídeo; páginas com DRM podem sair pretas.
 - **Captura de áudio por aplicativo** indisponível. O áudio é uma mixagem única de computador +
   microfone, sem áudio por fonte nem multitrack.
 - **Studio mode, transições, replay buffer, multiview, projetor e câmera virtual** ainda não existem.

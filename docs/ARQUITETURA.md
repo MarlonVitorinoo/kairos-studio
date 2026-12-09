@@ -100,5 +100,7 @@ WASAPI loopback + microfone ─► mix f32 48 kHz estéreo (Rust) ─► pipe:0 
 - A prévia é um processo separado a 15 fps, não a saída do programa.
 - MP4 em `tee` não recebe `-movflags` por saída (conflita com o FLV); por isso MKV é o formato
   recomendado para gravação.
-- Não implementados: WGC (captura de jogo), browser source, captura de áudio por aplicativo, studio
-  mode/transições, replay buffer, multiview, projetor e câmera virtual.
+- A fonte Navegador usa janelas WebView2 fora da tela, sem IPC e sem barra de tarefas, mantidas
+  apenas enquanto a cena ativa as usa com prévia ou transmissão ligada.
+- Não implementados: captura de áudio por aplicativo, studio mode/transições, replay buffer,
+  multiview, projetor e câmera virtual.

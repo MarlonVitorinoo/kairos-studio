@@ -134,26 +134,16 @@ fn supervise(
             }
         };
 
-        // A janela é capturada por PrintWindow e servida por TCP; o FFmpeg abre
-        // o listener já pronto. O feed vive até o fim desta tentativa.
-        let window_feed = match pipeline.window_feed.as_ref() {
-            Some(spec) => match crate::wincap::start(spec) {
-                Ok(feed) => Some(feed),
-                Err(error) => {
-                    set_state(&status, &sink, "error", &error, attempt);
-                    return;
-                }
-            },
-            None => None,
-        };
-        if let Some(feed) = &window_feed {
-            let url = feed.url().to_string();
-            for arg in pipeline.args.iter_mut() {
-                if arg == crate::wincap::FEED_TOKEN {
-                    *arg = url.clone();
-                }
+        // Janelas/navegadores são capturados e servidos por TCP; o FFmpeg abre
+        // os listeners já prontos. Os feeds vivem até o fim desta tentativa.
+        let specs = pipeline.window_feeds.clone();
+        let _feeds = match crate::wincap::start_feeds(&specs, &mut pipeline.args) {
+            Ok(feeds) => feeds,
+            Err(error) => {
+                set_state(&status, &sink, "error", &error, attempt);
+                return;
             }
-        }
+        };
 
         set_state(
             &status,

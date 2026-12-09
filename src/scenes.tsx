@@ -8,6 +8,7 @@ export type SceneKind =
   | "image"
   | "color"
   | "media"
+  | "browser"
   | "text"
   | "scene"
   | "slideshow";
@@ -16,7 +17,6 @@ export type SourceMenuId =
   | SceneKind
   | "text"
   | "media"
-  | "browser"
   | "game"
   | "scene"
   | "slides"
@@ -52,6 +52,7 @@ export interface Layer {
   deviceId: string;
   sceneId: string;
   path: string;
+  url: string;
   color: string;
   fit: string;
   opacity: number;
@@ -77,6 +78,7 @@ export const KIND_SHORT: Record<SceneKind, string> = {
   image: "Imagem",
   color: "Cor",
   media: "Mídia",
+  browser: "Navegador",
   text: "Texto",
   scene: "Cena",
   slideshow: "Slides",
@@ -90,7 +92,7 @@ export const SOURCE_MENU: Array<{ id: SourceMenuId; label: string; enabled: bool
   { id: "color", label: "Cor", enabled: true },
   { id: "text", label: "Texto", enabled: true },
   { id: "media", label: "Mídia", enabled: true },
-  { id: "browser", label: "Navegador", enabled: false },
+  { id: "browser", label: "Navegador", enabled: true },
   { id: "game", label: "Captura de jogo", enabled: true },
   { id: "scene", label: "Cena", enabled: true },
   { id: "slides", label: "Apresentação de slides", enabled: true },
@@ -121,14 +123,21 @@ const KIND_NAME: Record<SceneKind, string> = {
   image: "Imagem",
   color: "Cor",
   media: "Mídia",
+  browser: "Navegador",
   text: "Texto",
   scene: "Cena",
   slideshow: "Apresentação de slides",
 };
 
-/** `screen`, `window`, `color` e `media` podem servir de base para a cena. */
+/** `screen`, `window`, `color`, `media` e `browser` podem servir de base para a cena. */
 export function isBaseKind(kind: string): boolean {
-  return kind === "screen" || kind === "window" || kind === "color" || kind === "media";
+  return (
+    kind === "screen" ||
+    kind === "window" ||
+    kind === "color" ||
+    kind === "media" ||
+    kind === "browser"
+  );
 }
 
 export function createLayer(
@@ -150,6 +159,7 @@ export function createLayer(
     deviceId: "",
     sceneId: "",
     path: "",
+    url: "",
     color: kind === "text" ? "#FFFFFF" : "#0B0D10",
     fit: "fit",
     opacity: 1,

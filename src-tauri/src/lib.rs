@@ -1,5 +1,6 @@
 pub mod audio;
 pub mod audio_filters;
+pub mod browser;
 pub mod config;
 pub mod encoders;
 pub mod engine;
@@ -30,6 +31,8 @@ pub struct AppState {
     engine: Mutex<Option<EngineHandle>>,
     encoders: Mutex<Vec<EncoderInfo>>,
     preview: PreviewManager,
+    /// Serializa sincronização de navegadores + restart da prévia.
+    sync: Mutex<()>,
     ffmpeg: Option<PathBuf>,
     ffmpeg_version: String,
 }
@@ -63,7 +66,11 @@ fn get_config(state: State<'_, AppState>) -> AppConfig {
 }
 
 #[tauri::command]
-fn save_config(app: AppHandle, state: State<'_, AppState>, mut cfg: AppConfig) -> Result<(), String> {
+async fn save_config(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    mut cfg: AppConfig,
+) -> Result<(), String> {
     cfg.normalize();
     config::save(&cfg)?;
 
@@ -84,7 +91,7 @@ fn save_config(app: AppHandle, state: State<'_, AppState>, mut cfg: AppConfig) -
     }
 
     if previous.always_on_top != cfg.always_on_top {
-        if let Err(e) = set_always_on_top(app, cfg.always_on_top) {
+        if let Err(e) = set_always_on_top(app.clone(), cfg.always_on_top) {
             eprintln!("KairosStudio: não foi possível fixar a janela: {e}");
         }
     }
@@ -94,10 +101,19 @@ fn save_config(app: AppHandle, state: State<'_, AppState>, mut cfg: AppConfig) -
         || previous.window_hwnd != cfg.window_hwnd
         || previous.preview_enabled != cfg.preview_enabled
         || previous.draw_mouse != cfg.draw_mouse
+        || previous.width != cfg.width
+        || previous.height != cfg.height
         || previous.scenes != cfg.scenes
         || previous.active_scene_id != cfg.active_scene_id;
 
     if source_changed {
+        let _sync = state.sync.lock();
+        if state.engine.lock().is_some() {
+            // Transmissão no ar: só cria o que falta; feeds em uso não mudam.
+            browser::ensure_missing(&app, &browser_layers(&cfg), (cfg.width, cfg.height));
+        } else {
+            sync_browser(&app, &cfg, cfg.preview_enabled);
+        }
         state.preview.restart(&cfg);
     }
     Ok(())
@@ -203,23 +219,41 @@ async fn start_stream(state: State<'_, AppState>, app: AppHandle) -> Result<(), 
         handle.shutdown();
     }
 
-    let handle = tauri::async_runtime::spawn_blocking(move || {
+    // As janelas Navegador precisam existir antes do plano montar os feeds.
+    sync_browser(&app, &cfg, true);
+
+    let cleanup = app.clone();
+    let handle = match tauri::async_runtime::spawn_blocking(move || {
         let sink: Arc<dyn Sink> = Arc::new(TauriSink { app });
         engine::start(cfg, sink, control, ffmpeg_path)
     })
     .await
-    .map_err(|e| e.to_string())??;
+    .map_err(|e| e.to_string())?
+    {
+        Ok(handle) => handle,
+        Err(error) => {
+            // Sem transmissão e sem prévia, as janelas criadas acima sobram.
+            let cfg = state.cfg.lock().clone();
+            if !cfg.preview_enabled {
+                sync_browser(&cleanup, &cfg, false);
+            }
+            return Err(error);
+        }
+    };
 
     *state.engine.lock() = Some(handle);
     Ok(())
 }
 
 #[tauri::command]
-async fn stop_stream(state: State<'_, AppState>) -> Result<(), String> {
+async fn stop_stream(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
     let handle = state.engine.lock().take();
     if let Some(mut handle) = handle {
         let _ = tauri::async_runtime::spawn_blocking(move || handle.shutdown()).await;
     }
+    // Sem transmissão, as janelas Navegador só ficam se a prévia as usa.
+    let cfg = state.cfg.lock().clone();
+    sync_browser(&app, &cfg, cfg.preview_enabled);
     Ok(())
 }
 
@@ -291,7 +325,7 @@ fn open_config_dir() -> Result<(), String> {
 }
 
 #[tauri::command]
-fn reset_config(app: AppHandle, state: State<'_, AppState>) -> Result<AppConfig, String> {
+async fn reset_config(app: AppHandle, state: State<'_, AppState>) -> Result<AppConfig, String> {
     // Restaurar padrões não apaga as cenas do usuário.
     let (scenes, active_scene_id) = {
         let current = state.cfg.lock();
@@ -304,12 +338,14 @@ fn reset_config(app: AppHandle, state: State<'_, AppState>) -> Result<AppConfig,
     config::save(&cfg)?;
     *state.cfg.lock() = cfg.clone();
     state.audio.apply(&cfg);
+    let keep = cfg.preview_enabled || state.engine.lock().is_some();
+    sync_browser(&app, &cfg, keep);
     state.preview.restart(&cfg);
     let avisos = hotkeys::apply(&app, &cfg.hotkeys);
     if !avisos.is_empty() {
         let _ = app.emit("global-hotkey-warning", avisos);
     }
-    if let Err(e) = set_always_on_top(app, cfg.always_on_top) {
+    if let Err(e) = set_always_on_top(app.clone(), cfg.always_on_top) {
         eprintln!("KairosStudio: não foi possível fixar a janela: {e}");
     }
     Ok(cfg)
@@ -337,6 +373,33 @@ fn open_restream() -> Result<(), String> {
         .spawn()
         .map_err(|e| format!("Não foi possível abrir o painel do Restream: {e}"))?;
     Ok(())
+}
+
+/// Camadas Navegador visíveis da cena ativa (com cenas aninhadas expandidas).
+fn browser_layers(cfg: &AppConfig) -> Vec<(String, String, u32, u32)> {
+    let Some(active) = cfg
+        .scenes
+        .iter()
+        .find(|scene| scene.id == cfg.active_scene_id)
+        .or_else(|| cfg.scenes.first())
+    else {
+        return Vec::new();
+    };
+    let Ok(expanded) = scene::expand(active, &cfg.scenes) else {
+        return Vec::new();
+    };
+    expanded
+        .layers
+        .iter()
+        .filter(|layer| layer.visible && layer.kind == scene::BROWSER)
+        .map(|layer| (layer.id.clone(), layer.url.clone(), layer.width, layer.height))
+        .collect()
+}
+
+/// Sincroniza as janelas Navegador com a cena ativa; sem `keep`, fecha todas.
+fn sync_browser(app: &AppHandle, cfg: &AppConfig, keep: bool) {
+    let layers = if keep { browser_layers(cfg) } else { Vec::new() };
+    browser::ensure(app, &layers, (cfg.width, cfg.height));
 }
 
 pub fn run() {
@@ -391,6 +454,8 @@ pub fn run() {
             let audio_control = Arc::new(AudioControl::new(&cfg));
             let preview = PreviewManager::new(ffmpeg.clone());
             preview.serve_http();
+            // Navegadores da cena ativa precisam existir antes do plano da prévia.
+            sync_browser(app.handle(), &cfg, cfg.preview_enabled);
             preview.restart(&cfg);
 
             // Atalhos globais do Windows (funcionam com o app em segundo plano).
@@ -406,6 +471,7 @@ pub fn run() {
                 engine: Mutex::new(None),
                 encoders: Mutex::new(Vec::new()),
                 preview,
+                sync: Mutex::new(()),
                 ffmpeg,
                 ffmpeg_version,
             });
@@ -447,12 +513,17 @@ pub fn run() {
             open_restream,
         ])
         .on_window_event(|window, event| {
+            // Janelas Navegador fecham junto; não derrubam a transmissão.
+            if window.label() != "main" {
+                return;
+            }
             if let tauri::WindowEvent::CloseRequested { .. } = event {
                 let state = window.app_handle().state::<AppState>();
                 if let Some(mut handle) = state.engine.lock().take() {
                     handle.shutdown();
                 }
                 state.preview.stop();
+                browser::close_all(window.app_handle());
                 hotkeys::shutdown();
             }
         })
