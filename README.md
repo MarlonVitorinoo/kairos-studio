@@ -52,8 +52,10 @@ o controle do FFmpeg ficam em Rust.
   borda amarela ao redor da janela capturada (limitação do sistema, removível só no Windows 11).
 - **Fonte de navegador** roda em uma janela WebView2 fora da tela e é capturada como qualquer fonte
   de vídeo; páginas com DRM podem sair pretas.
-- **Captura de áudio por aplicativo** indisponível. O áudio é uma mixagem única de computador +
-  microfone, sem áudio por fonte nem multitrack.
+- **Captura de áudio por aplicativo**: o canal Computador captura o desktop inteiro ou **um app
+  escolhido** (WASAPI process loopback, incluindo processos-filho), selecionável no mixer; enquanto
+  um app está selecionado, o restante do desktop não é capturado. O áudio segue sendo uma mixagem
+  única de computador + microfone, sem áudio por fonte nem multitrack.
 - **Studio mode, transições, replay buffer, multiview, projetor e câmera virtual** ainda não existem.
 - **Envio de mensagens** pelo WebSocket público do Restream não é implementado; para responder no
   chat, use o embed oficial.

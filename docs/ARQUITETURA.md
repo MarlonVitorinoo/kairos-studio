@@ -92,7 +92,9 @@ WASAPI loopback + microfone ─► mix f32 48 kHz estéreo (Rust) ─► pipe:0 
 - **Uma captura de tela/janela por cena** como base: vale a primeira camada base visível; camadas
   extras desse tipo não entram no grafo.
 - O áudio é **uma mixagem única** (computador + microfone) enviada ao FFmpeg; não há áudio por fonte
-  nem faixas separadas.
+  nem faixas separadas. O canal Computador captura o desktop inteiro por loopback ou, quando um app
+  é escolhido no mixer, **apenas esse app** (WASAPI process loopback com a árvore de processos-filho);
+  o restante do desktop não é capturado nesse modo.
 - O texto usa uma fonte fixa do Windows (Segoe UI Bold) e as imagens do slideshow devem ter o mesmo
   tamanho (concat demuxer).
 - Cena aninhada não aplica a transformação do grupo (posição/tamanho/opacidade valem só para as
@@ -102,5 +104,4 @@ WASAPI loopback + microfone ─► mix f32 48 kHz estéreo (Rust) ─► pipe:0 
   recomendado para gravação.
 - A fonte Navegador usa janelas WebView2 fora da tela, sem IPC e sem barra de tarefas, mantidas
   apenas enquanto a cena ativa as usa com prévia ou transmissão ligada.
-- Não implementados: captura de áudio por aplicativo, studio mode/transições, replay buffer,
-  multiview, projetor e câmera virtual.
+- Não implementados: studio mode/transições, replay buffer, multiview, projetor e câmera virtual.

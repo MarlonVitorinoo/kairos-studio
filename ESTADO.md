@@ -1,8 +1,8 @@
 # ESTADO.md
 
-Estado do projeto **Kairós Studio** em 08/12/2026.
+Estado do projeto **Kairós Studio** em 09/12/2026.
 Repositório `kairos-studio` (GitHub, privado) — branch `main`.
-Commits recentes: `967b4f4` (captura WGC), `925b1c4` (fonte Navegador), `0f8e8e1` (transmissão/gravação só em Configurações, câmera, créditos). `main` está à frente do `origin`, sem push.
+Commits recentes: `4803617` (câmeras sem duplicatas e tolerante a CRLF), `cc5e579` (captura de áudio de aplicativo no canal Computador), `54ecc15` (medidor de áudio estilo OBS e registro recolhível). `main` está à frente do `origin`, sem push.
 
 > Regra deste documento: nada de tokens, chaves, conteúdo de config ou URLs com token.
 > Cada item abaixo é marcado como **comprovado** (verificado em código/execução) ou **em andamento** (não concluído).
@@ -19,6 +19,7 @@ Kairós Studio é um estúdio de live para Windows: **Tauri 2 + React 19 + Rust 
 - Fontes imagem/cor/texto/mídia/câmera (backend), apresentação de slides.
 - “Dispositivo de captura de vídeo” habilitado na UI; adicionar câmera abre as propriedades.
 - Mixer WASAPI 48 kHz, 7 filtros de áudio, filtros de vídeo por fonte (corte/chroma/cor).
+- Captura de áudio por aplicativo no canal Computador (WASAPI process loopback, incluindo processos-filho), com lista de apps em todas as saídas de áudio e re-resolução quando o app reinicia.
 - Atalhos globais via `RegisterHotKey`.
 - Chat Restream por WebSocket + embed oficial do Restream no painel Chat.
 - Rename Kairós Studio, migração `%APPDATA%\JapaLive` → `%APPDATA%\KairosStudio`, ícone wordmark no exe.
@@ -31,7 +32,7 @@ Kairós Studio é um estúdio de live para Windows: **Tauri 2 + React 19 + Rust 
 - Captura de jogo pode sair preta em jogos com DRM/proteção (usar Captura de tela).
 - Borda amarela do WGC no Windows 10.
 - Fonte Navegador: janelas do Navegador rodam sem IPC do Tauri (teste real em GUI pendente).
-- Captura de áudio por fonte não existe (o mixer é desktop + mic).
+- Captura de áudio por fonte não existe: o canal Computador captura o desktop inteiro ou UM app escolhido, e o mixer segue sendo Computador + microfone (sem multitrack).
 - Sem studio mode, transições, replay buffer, multiview, projetor ou câmera virtual.
 - Envio pelo WebSocket público do Restream não existe (o embed cobre).
 - Twitch Erro #1000: bitrate > ~6000 kbps, keyframe > 2 s ou cache/extensões do espectador.
@@ -42,8 +43,8 @@ Kairós Studio é um estúdio de live para Windows: **Tauri 2 + React 19 + Rust 
 ## Em andamento / pendente
 
 - **Fonte Navegador** — implementada (camada browser com URL http(s), WebView2 offscreen capturada por WGC, feeds de captura múltiplos por cena, UI com campo URL); falta o **teste real em GUI**. *(Não concluída.)*
+- **Captura de áudio de aplicativo** — implementada (process loopback por app no canal Computador, incluindo processos-filho, lista em todas as saídas de áudio, re-resolução após reinício do app); falta o **teste real em live**. *(Não concluída.)*
 - Teste real em GUI da captura WGC.
-- Captura de áudio por fonte.
 - Push do `main` para o `origin`.
 
 ## Bloqueios externos
