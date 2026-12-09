@@ -2,7 +2,7 @@
 
 Estado do projeto **Kairós Studio** em 08/12/2026.
 Repositório `kairos-studio` (GitHub, privado) — branch `main`.
-Último commit: `3a5d8a1` (`docs: créditos do criador`).
+Commits recentes: `967b4f4` (captura WGC), `925b1c4` (fonte Navegador), `0f8e8e1` (transmissão/gravação só em Configurações, câmera, créditos). `main` está à frente do `origin`, sem push.
 
 > Regra deste documento: nada de tokens, chaves, conteúdo de config ou URLs com token.
 > Cada item abaixo é marcado como **comprovado** (verificado em código/execução) ou **em andamento** (não concluído).
@@ -17,17 +17,20 @@ Kairós Studio é um estúdio de live para Windows: **Tauri 2 + React 19 + Rust 
 - Prévia MJPEG em 720/960 px, transmissão RTMP + gravação MKV/MP4, reconexão, estatísticas.
 - Cenas múltiplas, cena aninhada, overlays, enquadramento.
 - Fontes imagem/cor/texto/mídia/câmera (backend), apresentação de slides.
+- “Dispositivo de captura de vídeo” habilitado na UI; adicionar câmera abre as propriedades.
 - Mixer WASAPI 48 kHz, 7 filtros de áudio, filtros de vídeo por fonte (corte/chroma/cor).
 - Atalhos globais via `RegisterHotKey`.
 - Chat Restream por WebSocket + embed oficial do Restream no painel Chat.
 - Rename Kairós Studio, migração `%APPDATA%\JapaLive` → `%APPDATA%\KairosStudio`, ícone wordmark no exe.
-- Instalador NSIS PT-BR gerado.
+- Painéis Transmissão/Gravação só em Configurações (saíram da coluna direita).
+- Créditos no app: “Kairós Studio por Marlon Vitorino” em Configurações > Sobre.
+- Build release + instalador NSIS PT-BR gerados; smoke test de inicialização OK (processo sobe e responde).
 
 ## Erros / limitações conhecidas (honesto)
 
 - Captura de jogo pode sair preta em jogos com DRM/proteção (usar Captura de tela).
 - Borda amarela do WGC no Windows 10.
-- Navegador (browser source) ainda não concluído.
+- Fonte Navegador: janelas do Navegador rodam sem IPC do Tauri (teste real em GUI pendente).
 - Captura de áudio por fonte não existe (o mixer é desktop + mic).
 - Sem studio mode, transições, replay buffer, multiview, projetor ou câmera virtual.
 - Envio pelo WebSocket público do Restream não existe (o embed cobre).
@@ -38,19 +41,15 @@ Kairós Studio é um estúdio de live para Windows: **Tauri 2 + React 19 + Rust 
 
 ## Em andamento / pendente
 
-- **Fonte Navegador (browser source)** — sessões de execução sem conclusão até agora. *(Verificado: não existe `browser.rs` e não há "Navegador" em `App.tsx`.)*
-- Commit da captura WGC + atualização do README. *(Verificado: o README ainda diz que WGC não está implementada; há alterações não commitadas em `src-tauri/Cargo.toml`, `src-tauri/src/wincap.rs`, `src/App.tsx` e `src/scenes.tsx`.)*
-- Esconder painéis Transmissão/Gravação da coluna direita (mover só para Configurações).
-- Habilitar “Dispositivo de captura de vídeo” na UI.
+- **Fonte Navegador** — implementada (camada browser com URL http(s), WebView2 offscreen capturada por WGC, feeds de captura múltiplos por cena, UI com campo URL); falta o **teste real em GUI**. *(Não concluída.)*
+- Teste real em GUI da captura WGC.
 - Captura de áudio por fonte.
-- Créditos “Marlon Vitorino” dentro do app.
-- Build/instalador final e push.
+- Push do `main` para o `origin`.
 
 ## Bloqueios externos
 
 - Fila/limite do modelo gratuito.
 - Sessões filhas de subagente presas.
-- Nenhum código novo entrou desde o commit `3a5d8a1`.
 
 ## Próximos passos priorizados
 
@@ -72,3 +71,4 @@ Com `TMP`/`TEMP` apontando para E.
 - `docs/ARQUITETURA.md`
 - `CREDITS.md`
 - Instalador: `src-tauri\target\release\bundle\nsis\`
+- Executável: `src-tauri\target\release\KairosStudio.exe`
