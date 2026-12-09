@@ -28,6 +28,8 @@ export interface AppConfig {
   drawMouse: boolean;
   audioDesktopId: string;
   audioMicId: string;
+  audioAppName: string;
+  audioAppPid: number;
   desktopGain: number;
   micGain: number;
   desktopMuted: boolean;

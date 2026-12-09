@@ -18,7 +18,8 @@ use crate::audio::AudioControl;
 use crate::engine::{EngineHandle, Sink};
 use crate::preview::PreviewManager;
 use crate::types::{
-    AppConfig, AudioDevices, EncoderInfo, EngineStatus, EnvInfo, Levels, LogLine, Sources,
+    AppConfig, AudioDevices, AudioProcess, EncoderInfo, EngineStatus, EnvInfo, Levels, LogLine,
+    Sources,
 };
 use parking_lot::Mutex;
 use std::path::PathBuf;
@@ -184,6 +185,13 @@ async fn pick_media() -> Result<Option<String>, String> {
 #[tauri::command]
 async fn list_audio() -> Result<AudioDevices, String> {
     tauri::async_runtime::spawn_blocking(audio::list_devices)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn list_audio_processes() -> Result<Vec<AudioProcess>, String> {
+    tauri::async_runtime::spawn_blocking(audio::list_audio_processes)
         .await
         .map_err(|e| e.to_string())?
 }
@@ -497,6 +505,7 @@ pub fn run() {
             pick_image,
             pick_media,
             list_audio,
+            list_audio_processes,
             probe_encoders,
             start_stream,
             stop_stream,

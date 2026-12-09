@@ -96,7 +96,7 @@ export const SOURCE_MENU: Array<{ id: SourceMenuId; label: string; enabled: bool
   { id: "game", label: "Captura de jogo", enabled: true },
   { id: "scene", label: "Cena", enabled: true },
   { id: "slides", label: "Apresentação de slides", enabled: true },
-  { id: "appAudio", label: "Captura de áudio de aplicativo", enabled: false },
+  { id: "appAudio", label: "Captura de áudio de aplicativo", enabled: true },
 ];
 
 /** Ids estáveis; cai para um gerador simples se `crypto.randomUUID` não existir. */

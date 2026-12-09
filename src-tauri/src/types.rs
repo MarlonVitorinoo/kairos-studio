@@ -17,6 +17,8 @@ pub struct AppConfig {
     pub draw_mouse: bool,
     pub audio_desktop_id: String,
     pub audio_mic_id: String,
+    pub audio_app_name: String, // vazio = computador inteiro
+    pub audio_app_pid: u32,
     pub desktop_gain: f32,
     pub mic_gain: f32,
     pub desktop_muted: bool,
@@ -157,6 +159,8 @@ impl Default for AppConfig {
             draw_mouse: true,
             audio_desktop_id: String::new(),
             audio_mic_id: String::new(),
+            audio_app_name: String::new(),
+            audio_app_pid: 0,
             desktop_gain: 0.7,
             mic_gain: 1.0,
             desktop_muted: false,
@@ -203,6 +207,11 @@ impl AppConfig {
         self.keyframe_secs = self.keyframe_secs.clamp(1, 10);
         self.desktop_gain = self.desktop_gain.clamp(0.0, 2.0);
         self.mic_gain = self.mic_gain.clamp(0.0, 2.0);
+        // Captura por aplicativo: nome vazio volta ao computador inteiro.
+        self.audio_app_name = self.audio_app_name.trim().to_string();
+        if self.audio_app_name.is_empty() {
+            self.audio_app_pid = 0;
+        }
         normalize_filters(&mut self.desktop_filters);
         normalize_filters(&mut self.mic_filters);
         self.theme = one_of(&self.theme, &["escuro", "claro"], "escuro");
@@ -346,6 +355,13 @@ pub struct AudioDevice {
     pub id: String,
     pub name: String,
     pub is_default: bool,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioProcess {
+    pub pid: u32,
+    pub name: String,
 }
 
 #[derive(Serialize, Clone, Debug, Default)]
@@ -554,5 +570,26 @@ mod tests {
         assert_eq!(cfg.hotkeys["iniciar"], "F9");
         assert_eq!(cfg.hotkeys["mudoMic"], "F8");
         assert_eq!(cfg.hotkeys["parar"], "Ctrl+Alt+Shift+Win+PageDown");
+    }
+
+    #[test]
+    fn normaliza_captura_por_aplicativo() {
+        let mut cfg = AppConfig {
+            audio_app_name: "  firefox.exe  ".into(),
+            audio_app_pid: 1234,
+            ..Default::default()
+        };
+        cfg.normalize();
+        assert_eq!(cfg.audio_app_name, "firefox.exe");
+        assert_eq!(cfg.audio_app_pid, 1234);
+
+        let mut sem_app = AppConfig {
+            audio_app_name: "   ".into(),
+            audio_app_pid: 1234,
+            ..Default::default()
+        };
+        sem_app.normalize();
+        assert_eq!(sem_app.audio_app_name, "");
+        assert_eq!(sem_app.audio_app_pid, 0);
     }
 }

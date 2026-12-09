@@ -1,8 +1,8 @@
 use crate::audio_filters::{AudioFilter, FilterChain};
-use crate::types::{AppConfig, AudioDevice, AudioDevices, Levels};
+use crate::types::{AppConfig, AudioDevice, AudioDevices, AudioProcess, Levels};
 use crossbeam_channel::{bounded, Receiver, Sender};
 use parking_lot::Mutex;
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::io::Write;
 use std::process::ChildStdin;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 use wasapi::{
-    initialize_mta, DeviceEnumerator, Direction, SampleType, StreamMode, WaveFormat,
+    initialize_mta, AudioClient, DeviceEnumerator, Direction, SampleType, StreamMode, WaveFormat,
 };
 use windows::Win32::Media::{timeBeginPeriod, timeEndPeriod};
 
@@ -157,6 +157,87 @@ pub fn list_devices() -> Result<AudioDevices, String> {
     Ok(AudioDevices { outputs, inputs })
 }
 
+/// Sessões de áudio do dispositivo de saída padrão como (pid, executável).
+fn audio_sessions() -> Result<Vec<(u32, String)>, String> {
+    let _ = initialize_mta();
+    let enumerator =
+        DeviceEnumerator::new().map_err(|e| format!("WASAPI indisponível: {e}"))?;
+    let device = enumerator
+        .get_default_device(Direction::Render)
+        .map_err(|e| format!("Dispositivo de saída padrão indisponível: {e}"))?;
+    let manager = device
+        .get_iaudiosessionmanager()
+        .map_err(|e| format!("Gerenciador de sessões de áudio indisponível: {e}"))?;
+    let sessions = manager
+        .get_audiosessionenumerator()
+        .map_err(|e| format!("Sessões de áudio indisponíveis: {e}"))?;
+    let count = sessions.get_count().unwrap_or(0);
+
+    let mut list = Vec::new();
+    for index in 0..count {
+        let Ok(session) = sessions.get_session(index) else {
+            continue;
+        };
+        let Ok(pid) = session.get_process_id() else {
+            continue;
+        };
+        // 0..=4 são processos do sistema (inclui o som do sistema); sem nome acessível, fora.
+        if pid <= 4 {
+            continue;
+        }
+        if let Some(name) = crate::sources::process_name(pid) {
+            list.push((pid, name));
+        }
+    }
+    Ok(list)
+}
+
+pub fn list_audio_processes() -> Result<Vec<AudioProcess>, String> {
+    let mut seen = HashSet::new();
+    let mut list: Vec<AudioProcess> = audio_sessions()?
+        .into_iter()
+        .filter(|(pid, _)| seen.insert(*pid))
+        .map(|(pid, name)| AudioProcess { pid, name })
+        .collect();
+    list.sort_by_key(|process| (process.name.to_lowercase(), process.pid));
+    Ok(list)
+}
+
+/// PID salvo se ainda estiver na lista com o mesmo nome; senão o primeiro
+/// processo com o nome, sem diferenciar maiúsculas.
+pub(crate) fn resolve_app_pid(
+    sessions: &[(u32, String)],
+    stored_name: &str,
+    stored_pid: u32,
+) -> Option<u32> {
+    let name = stored_name.trim();
+    if name.is_empty() {
+        return None;
+    }
+    if sessions
+        .iter()
+        .any(|(pid, session)| *pid == stored_pid && session.eq_ignore_ascii_case(name))
+    {
+        return Some(stored_pid);
+    }
+    sessions
+        .iter()
+        .find(|(_, session)| session.eq_ignore_ascii_case(name))
+        .map(|(pid, _)| *pid)
+}
+
+/// PID salvo se o processo ainda existir com o mesmo nome, mesmo sem sessão de
+/// áudio ativa (app mudo no início ou tocando em outro dispositivo).
+fn resolve_alive_pid(
+    stored_name: &str,
+    stored_pid: u32,
+    alive_name: Option<String>,
+) -> Option<u32> {
+    let name = stored_name.trim();
+    let alive = alive_name?;
+    (stored_pid != 0 && !name.is_empty() && alive.eq_ignore_ascii_case(name)).then_some(stored_pid)
+}
+
 fn open_device(name: &str, render: bool) -> Result<wasapi::Device, String> {
     let enumerator =
         DeviceEnumerator::new().map_err(|e| format!("WASAPI indisponível: {e}"))?;
@@ -182,16 +263,35 @@ fn capture_thread(
     name: String,
     render: bool,
     label: &'static str,
+    app: Option<(String, u32)>,
     tx: Sender<Vec<f32>>,
     stop: Arc<AtomicBool>,
     on_error: Arc<dyn Fn(String) + Send + Sync>,
 ) {
     let _ = initialize_mta();
     let result = (|| -> Result<(), String> {
-        let device = open_device(&name, render)?;
-        let mut client = device
-            .get_iaudioclient()
-            .map_err(|e| format!("Falha ao abrir {label}: {e}"))?;
+        let mut client = match &app {
+            Some((app_name, app_pid)) => {
+                // Sessões fora do ar no início: erro claro, mas só derruba este canal.
+                let sessions = audio_sessions().unwrap_or_default();
+                let pid = resolve_app_pid(&sessions, app_name, *app_pid)
+                    .or_else(|| {
+                        resolve_alive_pid(
+                            app_name,
+                            *app_pid,
+                            crate::sources::process_name(*app_pid),
+                        )
+                    })
+                    .ok_or_else(|| {
+                        format!("Aplicativo não encontrado para captura de áudio: {app_name}")
+                    })?;
+                AudioClient::new_application_loopback_client(pid, true)
+                    .map_err(|e| format!("Falha ao capturar áudio de {app_name}: {e}"))?
+            }
+            None => open_device(&name, render)?
+                .get_iaudioclient()
+                .map_err(|e| format!("Falha ao abrir {label}: {e}"))?,
+        };
 
         let format = WaveFormat::new(32, 32, SampleType::Float, SAMPLE_RATE as usize, CHANNELS, None);
         let period = client
@@ -383,6 +483,11 @@ impl AudioSession {
 
         if !config.audio_desktop_id.is_empty() {
             let name = config.audio_desktop_id.clone();
+            let app = if config.audio_app_name.is_empty() {
+                None
+            } else {
+                Some((config.audio_app_name.clone(), config.audio_app_pid))
+            };
             let stop_flag = stop.clone();
             let error = on_error.clone();
             joins.push(thread::Builder::new()
@@ -392,6 +497,7 @@ impl AudioSession {
                         name,
                         true,
                         "som do computador",
+                        app,
                         desktop_tx,
                         stop_flag,
                         error,
@@ -407,7 +513,7 @@ impl AudioSession {
             joins.push(thread::Builder::new()
                 .name("kairos-mic".into())
                 .spawn(move || {
-                    capture_thread(name, false, "microfone", mic_tx, stop_flag, error)
+                    capture_thread(name, false, "microfone", None, mic_tx, stop_flag, error)
                 })
                 .expect("falha ao criar thread do microfone"));
         }
@@ -447,5 +553,66 @@ impl AudioSession {
 impl Drop for AudioSession {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{resolve_alive_pid, resolve_app_pid};
+
+    fn sessions(list: &[(u32, &str)]) -> Vec<(u32, String)> {
+        list.iter()
+            .map(|(pid, name)| (*pid, name.to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn resolve_usa_pid_salvo_quando_nome_casa() {
+        let list = sessions(&[(100, "chrome.exe"), (200, "chrome.exe")]);
+        assert_eq!(resolve_app_pid(&list, "chrome.exe", 200), Some(200));
+    }
+
+    #[test]
+    fn resolve_cai_no_nome_quando_pid_morreu() {
+        let list = sessions(&[(300, "firefox.exe")]);
+        assert_eq!(resolve_app_pid(&list, "firefox.exe", 999), Some(300));
+    }
+
+    #[test]
+    fn resolve_nome_duplicado_pega_o_primeiro() {
+        let list = sessions(&[(100, "chrome.exe"), (200, "chrome.exe")]);
+        assert_eq!(resolve_app_pid(&list, "chrome.exe", 0), Some(100));
+    }
+
+    #[test]
+    fn resolve_ignora_maiusculas() {
+        let list = sessions(&[(100, "Firefox.EXE")]);
+        assert_eq!(resolve_app_pid(&list, "firefox.exe", 0), Some(100));
+        assert_eq!(resolve_app_pid(&list, "FIREFOX.exe", 100), Some(100));
+    }
+
+    #[test]
+    fn resolve_lista_vazia_ou_nome_vazio() {
+        assert_eq!(resolve_app_pid(&[], "chrome.exe", 10), None);
+        let list = sessions(&[(100, "chrome.exe")]);
+        assert_eq!(resolve_app_pid(&list, "  ", 100), None);
+    }
+
+    #[test]
+    fn resolve_usa_pid_vivo_fora_das_sessoes() {
+        assert_eq!(
+            resolve_alive_pid("chrome.exe", 42, Some("Chrome.EXE".into())),
+            Some(42)
+        );
+        assert_eq!(
+            resolve_alive_pid("chrome.exe", 42, Some("firefox.exe".into())),
+            None
+        );
+        assert_eq!(
+            resolve_alive_pid("  ", 42, Some("chrome.exe".into())),
+            None
+        );
+        assert_eq!(resolve_alive_pid("chrome.exe", 0, Some("chrome.exe".into())), None);
+        assert_eq!(resolve_alive_pid("chrome.exe", 42, None), None);
     }
 }

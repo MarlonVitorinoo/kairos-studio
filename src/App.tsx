@@ -99,6 +99,11 @@ interface RestreamChannel {
   channelUrl: string;
 }
 
+interface AudioProcess {
+  pid: number;
+  name: string;
+}
+
 const EMPTY_STATUS: EngineStatus = {
   phase: "idle",
   message: "Pronto para começar",
@@ -651,6 +656,10 @@ export default function App() {
   const [camerasLoaded, setCamerasLoaded] = useState(false);
   const [cameraBusy, setCameraBusy] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [showAppAudio, setShowAppAudio] = useState(false);
+  const [audioProcesses, setAudioProcesses] = useState<AudioProcess[]>([]);
+  const [audioProcessesBusy, setAudioProcessesBusy] = useState(false);
+  const [audioProcessesError, setAudioProcessesError] = useState("");
 
   // UI local
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
@@ -739,6 +748,19 @@ export default function App() {
   useEffect(() => {
     void refreshCameras();
   }, [refreshCameras]);
+
+  const refreshAudioProcesses = useCallback(async () => {
+    setAudioProcessesBusy(true);
+    try {
+      setAudioProcesses(await invoke<AudioProcess[]>("list_audio_processes"));
+      setAudioProcessesError("");
+    } catch (error) {
+      setAudioProcesses([]);
+      setAudioProcessesError(String(error));
+    } finally {
+      setAudioProcessesBusy(false);
+    }
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -1237,6 +1259,12 @@ export default function App() {
         abrirProps(addLayer("browser"));
         return;
       }
+      if (id === "appAudio") {
+        setShowAddSource(false);
+        void refreshAudioProcesses();
+        setShowAppAudio(true);
+        return;
+      }
       if (id === "game") {
         // Mesma camada de janela; o seletor de janelas abre no modal existente.
         const win = sources.windows[0];
@@ -1257,7 +1285,7 @@ export default function App() {
         addLayer("scene", { sceneId: alvo.id, name: `Cena · ${alvo.name}` });
       }
     },
-    [addLayer, abrirProps, cameras, cfg, pushLog],
+    [addLayer, abrirProps, cameras, cfg, pushLog, refreshAudioProcesses],
   );
 
   const removeLayer = useCallback(
@@ -2166,7 +2194,24 @@ export default function App() {
           <Panel title="Mixer de áudio" aside={status.phase === "live" ? "no ar" : "prévia"}>
             <div className="mixer-row">
               <div className="mixer-head">
-                <span className="mixer-name">Computador</span>
+                <span className="mixer-name">
+                  {cfg.audioAppName ? (
+                    <>
+                      Aplicativo · {cfg.audioAppName}{" "}
+                      <button
+                        type="button"
+                        className="link-btn"
+                        title="Voltar a capturar o computador inteiro"
+                        aria-label="Limpar aplicativo de áudio"
+                        onClick={() => patch({ audioAppName: "", audioAppPid: 0 })}
+                      >
+                        Limpar
+                      </button>
+                    </>
+                  ) : (
+                    "Computador"
+                  )}
+                </span>
                 <span className="mixer-dev" title={desktopDevice}>
                   {desktopDevice || "Desligado"}
                 </span>
@@ -3687,6 +3732,76 @@ export default function App() {
                 </>
               )}
             </div>
+          </div>
+        </Modal>
+      ) : null}
+
+      {showAppAudio ? (
+        <Modal title="Captura de áudio de aplicativo" onClose={() => setShowAppAudio(false)}>
+          <div className="field">
+            <p className="hint">
+              Escolha de qual aplicativo vem o áudio do computador. A captura vale para a
+              transmissão inteira, não para uma cena.
+            </p>
+            <div className="input-row">
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => void refreshAudioProcesses()}
+                disabled={audioProcessesBusy}
+              >
+                {audioProcessesBusy ? "Verificando…" : "Atualizar"}
+              </button>
+            </div>
+            {audioProcessesError ? (
+              <p className="hint warn-text">
+                Não foi possível listar os aplicativos: {audioProcessesError}
+              </p>
+            ) : null}
+            <div
+              className="list window-picker"
+              style={{ maxHeight: 260 }}
+              role="group"
+              aria-label="Aplicativos para captura de áudio"
+            >
+              <button
+                type="button"
+                className={`list-item ${cfg.audioAppName ? "" : "selected"}`}
+                aria-pressed={!cfg.audioAppName}
+                onClick={() => {
+                  patch({ audioAppName: "", audioAppPid: 0 });
+                  setShowAppAudio(false);
+                }}
+              >
+                <span className="layer-text">
+                  <span className="list-main">Computador inteiro</span>
+                  <span className="list-sub">Todo o áudio do sistema</span>
+                </span>
+              </button>
+              {audioProcesses.map((p) => {
+                const ativo = cfg.audioAppPid === p.pid;
+                return (
+                  <button
+                    key={p.pid}
+                    type="button"
+                    className={`list-item ${ativo ? "selected" : ""}`}
+                    aria-pressed={ativo}
+                    onClick={() => {
+                      patch({ audioAppName: p.name, audioAppPid: p.pid });
+                      setShowAppAudio(false);
+                    }}
+                  >
+                    <span className="layer-text">
+                      <span className="list-main">{p.name}</span>
+                      <span className="list-sub">PID {p.pid}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            {!audioProcessesBusy && !audioProcessesError && audioProcesses.length === 0 ? (
+              <p className="hint">Nenhum aplicativo com áudio encontrado.</p>
+            ) : null}
           </div>
         </Modal>
       ) : null}
