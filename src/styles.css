@@ -1400,16 +1400,6 @@ input[type="range"]::-webkit-slider-thumb {
   transform: translateY(1px);
 }
 
-.format-bar {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.format-bar .segmented {
-  width: 100%;
-}
-
 /* ------------------------------ áudio ------------------------------ */
 
 .audio-line {
@@ -2158,8 +2148,6 @@ kbd {
     transform: none;
   }
 }
-
-/* --- destino configurado --- */
 
 /* --- canais do Restream --- */
 .channel-row { display: flex; flex-wrap: wrap; gap: 6px; }
