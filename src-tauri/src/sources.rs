@@ -296,14 +296,20 @@ pub fn list_cameras(ffmpeg: &std::path::Path) -> Result<Vec<String>, String> {
 /// Extrai os nomes entre aspas seguidos de `(video)` da saída do dshow.
 /// Linha típica: `[dshow @ 0000]  "Logitech HD Webcam C270" (video)`.
 pub fn parse_video_devices(stderr: &str) -> Vec<String> {
-    let mut devices = Vec::new();
+    let mut devices: Vec<String> = Vec::new();
     for line in stderr.lines() {
+        if line.contains("Alternative name") {
+            continue;
+        }
         let parts: Vec<&str> = line.split('"').collect();
         let mut i = 1;
         while i + 1 < parts.len() {
             let name = parts[i].trim();
-            let after = parts[i + 1];
-            if !name.is_empty() && after.contains("(video)") {
+            let after = parts[i + 1].to_ascii_lowercase();
+            if !name.is_empty()
+                && after.contains("(video)")
+                && !devices.iter().any(|d| d.as_str() == name)
+            {
                 devices.push(name.to_string());
             }
             i += 2;
@@ -335,5 +341,61 @@ mod tests {
     fn sem_cameras_retorna_lista_vazia() {
         assert!(parse_video_devices("[dshow @ 000] \"Microfone\" (audio)\n").is_empty());
         assert!(parse_video_devices("").is_empty());
+    }
+
+    #[test]
+    fn tolera_crlf_do_windows() {
+        let stderr = "[dshow @ 000001] \"Logitech HD Webcam C270\" (video)\r\n\
+[dshow @ 000001] \"Microfone (USB Audio)\" (audio)\r\n\
+[dshow @ 000001] \"Cam Link 4K\" (video)\r\n";
+        assert_eq!(
+            parse_video_devices(stderr),
+            vec![
+                "Logitech HD Webcam C270".to_string(),
+                "Cam Link 4K".to_string()
+            ]
+        );
+    }
+
+    #[test]
+    fn remove_nomes_duplicados_preservando_ordem() {
+        let stderr = "[dshow @ 000] \"OBS Virtual Camera\" (video)\n\
+[dshow @ 000] \"Logitech HD Webcam C270\" (video)\n\
+[dshow @ 000] \"OBS Virtual Camera\" (video)\n";
+        assert_eq!(
+            parse_video_devices(stderr),
+            vec![
+                "OBS Virtual Camera".to_string(),
+                "Logitech HD Webcam C270".to_string()
+            ]
+        );
+    }
+
+    #[test]
+    fn aceita_marcador_video_com_maiuscula() {
+        assert_eq!(
+            parse_video_devices("[dshow @ 000] \"OBS Virtual Camera\" (Video)\n"),
+            vec!["OBS Virtual Camera".to_string()]
+        );
+        assert_eq!(
+            parse_video_devices("[dshow @ 000] \"OBS Virtual Camera\" (VIDEO)\n"),
+            vec!["OBS Virtual Camera".to_string()]
+        );
+    }
+
+    #[test]
+    fn saida_realista_com_duas_cameras_audio_e_alternative_names() {
+        let stderr = "[dshow @ 000001] \"OBS Virtual Camera\" (video)\n\
+[dshow @ 000001]   Alternative name \"@device_sw_{860BB290-B803-11D3-89DB-00A0C911005A}\\{A0A2C4D4-1F0F-4F1F-8C1F-3C2B1A0D9E8F}\"\n\
+[dshow @ 000001] \"Logitech HD Webcam C270\" (video)\n\
+[dshow @ 000001]   Alternative name \"@device_pnp_\\\\?\\usb#vid_046d&pid_0825#6&2a5f4b1&0&1\"\n\
+[dshow @ 000001] \"Microfone (USB Audio)\" (audio)\n";
+        assert_eq!(
+            parse_video_devices(stderr),
+            vec![
+                "OBS Virtual Camera".to_string(),
+                "Logitech HD Webcam C270".to_string()
+            ]
+        );
     }
 }
