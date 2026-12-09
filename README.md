@@ -12,6 +12,11 @@ FFmpeg** (uma codificação só).
 
 > Detalhes técnicos: [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md).
 
+## Download
+
+- Página oficial: <https://marlonvitorinoo.github.io/kairos-studio/>
+- Instalador (GitHub Releases): <https://github.com/MarlonVitorinoo/kairos-studio/releases/tag/v0.1.0>
+
 ## O que é
 
 O Kairós Studio é um estúdio de live local: você monta cenas com fontes de vídeo e texto, ajusta o

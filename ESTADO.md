@@ -1,7 +1,7 @@
 # ESTADO.md
 
 Estado do projeto **Kairós Studio** em 09/12/2026.
-Repositório `kairos-studio` (GitHub, privado) — branch `main`.
+Repositório `kairos-studio` (GitHub, público) — branch `main`.
 Commits recentes: `4803617` (câmeras sem duplicatas e tolerante a CRLF), `cc5e579` (captura de áudio de aplicativo no canal Computador), `54ecc15` (medidor de áudio estilo OBS e registro recolhível). `main` está à frente do `origin`, sem push.
 
 > Regra deste documento: nada de tokens, chaves, conteúdo de config ou URLs com token.
