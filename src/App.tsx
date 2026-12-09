@@ -331,12 +331,6 @@ function FilterParam({
   );
 }
 
-function mascararChave(chave: string): string {
-  const limpa = chave.trim();
-  if (limpa.length <= 8) return "••••••";
-  return `${limpa.slice(0, 3)}••••••${limpa.slice(-4)}`;
-}
-
 function phaseLabel(status: EngineStatus): string {
   switch (status.phase) {
     case "live":
@@ -973,16 +967,6 @@ export default function App() {
     }
   };
 
-  const abrirConfigTransmissao = useCallback(() => {
-    setSettingsTab("transmissao");
-    setShowSettings(true);
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        document.getElementById("cfg-transmissao")?.scrollIntoView({ block: "start" });
-      }),
-    );
-  }, []);
-
   const abrirConfigAudio = useCallback(() => {
     setSettingsTab("audio");
     setShowSettings(true);
@@ -1242,7 +1226,7 @@ export default function App() {
         return;
       }
       if (id === "camera") {
-        addLayer("camera", cameras.length > 0 ? { deviceId: cameras[0] } : undefined);
+        abrirProps(addLayer("camera", cameras.length > 0 ? { deviceId: cameras[0] } : undefined));
         return;
       }
       if (id === "color" || id === "screen" || id === "window") {
@@ -1606,7 +1590,6 @@ export default function App() {
 
   const isRunning = ["starting", "live", "reconnecting", "stopping"].includes(status.phase);
   const hasStreamTarget = Boolean(cfg.rtmpUrl.trim() && cfg.streamKey.trim());
-  const destinoConfigurado = Boolean(cfg.rtmpUrl.trim() && cfg.streamKey.trim());
   const desktopDevice = audio.outputs.find((d) => d.id === cfg.audioDesktopId)?.name ?? "";
   const micDevice = audio.inputs.find((d) => d.id === cfg.audioMicId)?.name ?? "";
   const filtrosDesktopAtivos = (cfg.desktopFilters ?? []).filter((f) => f.enabled).length;
@@ -2613,185 +2596,6 @@ export default function App() {
               </>
             )}
           </Panel>
-
-          <Panel
-            title="Transmissão"
-            aside={
-              destinoConfigurado ? (provider === "restream" ? "Restream" : "RTMP") : "sem chave"
-            }
-          >
-            <div className="format-bar">
-              <div className="segmented" role="group" aria-label="Formato do vídeo">
-                <button
-                  type="button"
-                  className={cfg.layout === "vertical" ? "active" : ""}
-                  onClick={() => changeLayout("vertical")}
-                >
-                  9:16
-                </button>
-                <button
-                  type="button"
-                  className={cfg.layout === "landscape" ? "active" : ""}
-                  onClick={() => changeLayout("landscape")}
-                >
-                  16:9
-                </button>
-              </div>
-              <div className="chip-group">
-                <span className="chip-label">Resolução</span>
-                <div className="chips" role="group" aria-label="Resolução">
-                  <button
-                    type="button"
-                    className={`chip ${sizeClass(cfg) === "720" ? "active" : ""}`}
-                    onClick={() => applyPreset("720", cfg.fps)}
-                  >
-                    720p
-                  </button>
-                  <button
-                    type="button"
-                    className={`chip ${sizeClass(cfg) === "1080" ? "active" : ""}`}
-                    onClick={() => applyPreset("1080", cfg.fps)}
-                  >
-                    1080p
-                  </button>
-                </div>
-              </div>
-              <div className="chip-group">
-                <span className="chip-label">Quadros</span>
-                <div className="chips" role="group" aria-label="Quadros por segundo">
-                  {[30, 60].map((fps) => (
-                    <button
-                      key={fps}
-                      type="button"
-                      className={`chip ${cfg.fps === fps ? "active" : ""}`}
-                      onClick={() => applyPreset(sizeClass(cfg), fps)}
-                    >
-                      {fps} fps
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {destinoConfigurado ? (
-              <div className="stream-target">
-                <span className={`stream-target-badge ${provider}`}>
-                  {provider === "restream" ? "Restream" : "RTMP"}
-                </span>
-                <span className="stream-target-key" title="Chave salva">
-                  {mascararChave(cfg.streamKey)}
-                </span>
-                <button type="button" className="link-btn" onClick={abrirConfigTransmissao}>
-                  Alterar
-                </button>
-              </div>
-            ) : (
-              <div className="notice">
-                <strong>Falta a chave de transmissão</strong>
-                <p>
-                  Abra as configurações para colar a chave do Restream. Sem chave, o app grava
-                  localmente.
-                </p>
-                <button type="button" className="btn btn-ghost" onClick={abrirConfigTransmissao}>
-                  Configurar transmissão
-                </button>
-              </div>
-            )}
-
-            <label className="field">
-              <span>Encoder</span>
-              <select
-                className="input"
-                value={cfg.encoder}
-                onChange={(e) => patch({ encoder: e.target.value })}
-              >
-                <option value="auto">Automático (recomendado)</option>
-                {encoders.map((enc) => (
-                  <option key={enc.id} value={enc.id} disabled={!enc.available}>
-                    {enc.label}
-                    {enc.available ? "" : " — indisponível"}
-                  </option>
-                ))}
-              </select>
-              <p className="hint">
-                {cfg.encoder === "auto"
-                  ? "Escolhe a melhor GPU disponível e cai para CPU se precisar."
-                  : "Se falhar, o app volta para o automático na próxima tentativa."}
-              </p>
-            </label>
-
-            <label className="field">
-              <span>Bitrate de vídeo</span>
-              <div className="input-row">
-                <input
-                  type="range"
-                  min={1500}
-                  max={12000}
-                  step={250}
-                  value={cfg.bitrateKbps}
-                  aria-label="Bitrate de vídeo"
-                  onChange={(e) => patch({ bitrateKbps: Number(e.target.value) })}
-                />
-                <span className="gain">{cfg.bitrateKbps} kbps</span>
-              </div>
-              {cfg.bitrateKbps > 6000 ? (
-                <p className="hint warn-text">
-                  Acima de 6000 kbps a Twitch pode recusar o vídeo e os espectadores veem o Erro
-                  #1000. Use até 6000.
-                </p>
-              ) : null}
-            </label>
-            <p className="hint">
-              O Erro #1000 costuma ser do player: bitrate acima do limite, cache/cookies ou
-              extensão do navegador. Nem sempre significa que a transmissão caiu.
-            </p>
-
-            <label className="field">
-              <span>Intervalo de keyframe</span>
-              <select
-                className="input"
-                value={cfg.keyframeSecs}
-                onChange={(e) => patch({ keyframeSecs: Number(e.target.value) })}
-              >
-                <option value={1}>1 segundo</option>
-                <option value={2}>2 segundos</option>
-                <option value={4}>4 segundos</option>
-              </select>
-              {cfg.keyframeSecs > 2 ? (
-                <p className="hint warn-text">A Twitch recomenda keyframe de até 2 s.</p>
-              ) : null}
-            </label>
-          </Panel>
-
-          <Panel title="Gravação local">
-            <label className="row">
-              <span>Gravar enquanto transmite</span>
-              <Toggle
-                checked={cfg.recordEnabled}
-                onChange={(v) => patch({ recordEnabled: v })}
-                label="Gravar enquanto transmite"
-              />
-            </label>
-            <label className="field">
-              <span>Pasta de gravação</span>
-              <input
-                className="input"
-                value={cfg.recordDir}
-                onChange={(e) => patch({ recordDir: e.target.value })}
-                spellCheck={false}
-              />
-            </label>
-            <button
-              type="button"
-              className="btn btn-ghost full"
-              onClick={() => invoke("open_record_dir").catch((e) => pushLog("warn", String(e)))}
-            >
-              Abrir pasta
-            </button>
-            <p className="hint">
-              Grava em <code>.mkv</code> com o mesmo vídeo já codificado para a live.
-            </p>
-          </Panel>
         </div>
       </main>
 
@@ -2900,6 +2704,9 @@ export default function App() {
                   <section className="settings-group">
                     <h3>Sobre</h3>
                     <p className="hint">Kairós Studio {env?.version ?? "—"}</p>
+                    <p className="hint">
+                      Kairós Studio por <strong>Marlon Vitorino</strong>.
+                    </p>
                     <p className="hint">
                       FFmpeg: <code>{env?.ffmpeg ?? "não encontrado"}</code>
                     </p>
@@ -3079,6 +2886,10 @@ export default function App() {
                       </p>
                     ) : null}
                   </label>
+                  <p className="hint">
+                    O Erro #1000 costuma ser do player: bitrate acima do limite, cache/cookies ou
+                    extensão do navegador. Nem sempre significa que a transmissão caiu.
+                  </p>
                   <label className="field">
                     <span>Intervalo de keyframe</span>
                     <select

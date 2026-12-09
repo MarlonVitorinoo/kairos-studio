@@ -2160,10 +2160,6 @@ kbd {
 }
 
 /* --- destino configurado --- */
-.stream-target { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--well); }
-.stream-target-badge { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; padding: 3px 7px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); }
-.stream-target-badge.restream { color: var(--accent); border-color: var(--accent-line); }
-.stream-target-key { flex: 1; font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--dim); letter-spacing: .04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* --- canais do Restream --- */
 .channel-row { display: flex; flex-wrap: wrap; gap: 6px; }
