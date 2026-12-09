@@ -218,6 +218,9 @@ function toDb(linear: number): number {
   return Math.max(-60, 20 * Math.log10(linear));
 }
 
+/** Escala do medidor vertical em dB (0 no topo, −60 na base). */
+const METER_SCALE = [0, -6, -12, -18, -24, -30, -36, -42, -48, -54, -60];
+
 const FILTER_KINDS = [
   { id: "ganho", label: "Ganho" },
   { id: "polaridade", label: "Inverter polaridade" },
@@ -503,7 +506,15 @@ function ToolButton({
   );
 }
 
-function LevelMeter({ value, muted }: { value: number; muted: boolean }) {
+function LevelMeter({
+  value,
+  muted,
+  vertical,
+}: {
+  value: number;
+  muted: boolean;
+  vertical?: boolean;
+}) {
   const dbValue = toDb(value);
   const pct = muted ? 0 : levelPercent(dbValue);
   const [peak, setPeak] = useState(0);
@@ -532,13 +543,21 @@ function LevelMeter({ value, muted }: { value: number; muted: boolean }) {
   }, [pct]);
 
   return (
-    <div className="meter-group">
-      <div className={`meter ${muted ? "muted" : ""}`} aria-hidden="true">
+    <div className={`meter-group ${vertical ? "vertical" : ""}`}>
+      <div
+        className={`meter ${muted ? "muted" : ""} ${vertical ? "vertical" : ""}`}
+        aria-hidden="true"
+      >
         <div
           className="meter-fill"
           style={{ "--level": `${pct}%` } as CSSProperties}
         />
-        {peak > 0 ? <div className="meter-peak" style={{ left: `${peak}%` }} /> : null}
+        {peak > 0 ? (
+          <div
+            className="meter-peak"
+            style={vertical ? { bottom: `${peak}%` } : { left: `${peak}%` }}
+          />
+        ) : null}
         <div className="meter-ticks" />
       </div>
       <button
@@ -548,6 +567,22 @@ function LevelMeter({ value, muted }: { value: number; muted: boolean }) {
         aria-label={clipped ? "Clipe detectado. Limpar indicador de clipe" : "Sem clipe"}
         onClick={() => setClipped(false)}
       />
+    </div>
+  );
+}
+
+/** Escala discreta do medidor vertical (0 dB no topo, −60 dB na base). */
+function MeterScale() {
+  return (
+    <div className="mixer-scale" aria-hidden="true">
+      <span className="mixer-scale-spacer" />
+      <div className="mixer-scale-marks">
+        {METER_SCALE.map((db) => (
+          <span key={db} style={{ bottom: `${levelPercent(db)}%` }}>
+            {db === 0 ? "0" : `−${Math.abs(db)}`}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
@@ -2237,108 +2272,128 @@ export default function App() {
           />
 
           <Panel title="Mixer de áudio" aside={status.phase === "live" ? "no ar" : "prévia"}>
-            <div className="mixer-row">
-              <div className="mixer-head">
-                <span className="mixer-name">
+            <div className="mixer-strips">
+              <div className="mixer-strip">
+                <div className="mixer-head">
+                  <span className="mixer-name">
+                    {cfg.audioAppName ? `Aplicativo · ${cfg.audioAppName}` : "Computador"}
+                  </span>
                   {cfg.audioAppName ? (
-                    <>
-                      Aplicativo · {cfg.audioAppName}{" "}
-                      <button
-                        type="button"
-                        className="link-btn"
-                        title="Voltar a capturar o computador inteiro"
-                        aria-label="Limpar aplicativo de áudio"
-                        onClick={() => patch({ audioAppName: "", audioAppPid: 0 })}
-                      >
-                        Limpar
-                      </button>
-                    </>
-                  ) : (
-                    "Computador"
-                  )}
-                </span>
+                    <button
+                      type="button"
+                      className="link-btn"
+                      title="Voltar a capturar o computador inteiro"
+                      aria-label="Limpar aplicativo de áudio"
+                      onClick={() => patch({ audioAppName: "", audioAppPid: 0 })}
+                    >
+                      Limpar
+                    </button>
+                  ) : null}
+                </div>
                 <span className="mixer-dev" title={desktopDevice}>
                   {desktopDevice || "Desligado"}
                 </span>
+                <span className="mixer-db">
+                  {levels.desktop > 0 ? `${toDb(levels.desktop).toFixed(1)} dB` : "−∞ dB"}
+                </span>
+                <div className="mixer-strip-body">
+                  <MeterScale />
+                  <LevelMeter
+                    value={levels.desktop}
+                    muted={cfg.desktopMuted || !cfg.audioDesktopId}
+                    vertical
+                  />
+                  <div className="mixer-fader-col">
+                    <input
+                      type="range"
+                      className="mixer-fader"
+                      min={0}
+                      max={150}
+                      step={5}
+                      value={Math.round(cfg.desktopGain * 100)}
+                      onChange={(e) => patch({ desktopGain: Number(e.target.value) / 100 })}
+                      disabled={!cfg.audioDesktopId}
+                      aria-label="Volume do som do computador"
+                    />
+                    <span className="mixer-gain">{Math.round(cfg.desktopGain * 100)}%</span>
+                  </div>
+                </div>
+                <div className="mixer-footer">
+                  <button
+                    type="button"
+                    className={`icon-btn ${!cfg.desktopMuted && cfg.audioDesktopId ? "on" : ""}`}
+                    onClick={() => patch({ desktopMuted: !cfg.desktopMuted })}
+                    disabled={!cfg.audioDesktopId}
+                    aria-label={
+                      cfg.desktopMuted ? "Ativar som do computador" : "Silenciar som do computador"
+                    }
+                    title={cfg.desktopMuted ? "Ativar" : "Silenciar"}
+                  >
+                    <IconAppAudio size={13} />
+                    {cfg.desktopMuted || !cfg.audioDesktopId ? "Mudo" : "On"}
+                  </button>
+                  <button
+                    type="button"
+                    className="link-btn mixer-filters"
+                    onClick={() => abrirFiltros("desktop")}
+                  >
+                    Filtros{filtrosDesktopAtivos > 0 ? ` · ${filtrosDesktopAtivos}` : ""}
+                  </button>
+                </div>
               </div>
-              <span className="mixer-db">
-                {levels.desktop > 0 ? `${toDb(levels.desktop).toFixed(1)} dB` : "−∞ dB"}
-              </span>
-              <LevelMeter value={levels.desktop} muted={cfg.desktopMuted || !cfg.audioDesktopId} />
-              <div className="mixer-controls">
-                <button
-                  type="button"
-                  className={`icon-btn ${!cfg.desktopMuted && cfg.audioDesktopId ? "on" : ""}`}
-                  onClick={() => patch({ desktopMuted: !cfg.desktopMuted })}
-                  disabled={!cfg.audioDesktopId}
-                  aria-label={
-                    cfg.desktopMuted ? "Ativar som do computador" : "Silenciar som do computador"
-                  }
-                  title={cfg.desktopMuted ? "Ativar" : "Silenciar"}
-                >
-                  {cfg.desktopMuted || !cfg.audioDesktopId ? "Mudo" : "On"}
-                </button>
-                <button
-                  type="button"
-                  className="link-btn mixer-filters"
-                  onClick={() => abrirFiltros("desktop")}
-                >
-                  Filtros{filtrosDesktopAtivos > 0 ? ` · ${filtrosDesktopAtivos}` : ""}
-                </button>
-                <input
-                  type="range"
-                  min={0}
-                  max={150}
-                  step={5}
-                  value={Math.round(cfg.desktopGain * 100)}
-                  onChange={(e) => patch({ desktopGain: Number(e.target.value) / 100 })}
-                  disabled={!cfg.audioDesktopId}
-                  aria-label="Volume do som do computador"
-                />
-                <span className="gain">{Math.round(cfg.desktopGain * 100)}%</span>
-              </div>
-            </div>
 
-            <div className="mixer-row">
-              <div className="mixer-head">
-                <span className="mixer-name">Microfone</span>
+              <div className="mixer-strip">
+                <div className="mixer-head">
+                  <span className="mixer-name">Microfone</span>
+                </div>
                 <span className="mixer-dev" title={micDevice}>
                   {micDevice || "Desligado"}
                 </span>
-              </div>
-              <span className="mixer-db">
-                {levels.mic > 0 ? `${toDb(levels.mic).toFixed(1)} dB` : "−∞ dB"}
-              </span>
-              <LevelMeter value={levels.mic} muted={cfg.micMuted || !cfg.audioMicId} />
-              <div className="mixer-controls">
-                <button
-                  type="button"
-                  className={`icon-btn ${!cfg.micMuted && cfg.audioMicId ? "on" : ""}`}
-                  onClick={() => patch({ micMuted: !cfg.micMuted })}
-                  disabled={!cfg.audioMicId}
-                  aria-label={cfg.micMuted ? "Ativar microfone" : "Silenciar microfone"}
-                  title={cfg.micMuted ? "Ativar" : "Silenciar"}
-                >
-                  {cfg.micMuted || !cfg.audioMicId ? "Mudo" : "On"}
-                </button>
-                <button
-                  type="button"
-                  className="link-btn mixer-filters"
-                  onClick={() => abrirFiltros("mic")}
-                >
-                  Filtros{filtrosMicAtivos > 0 ? ` · ${filtrosMicAtivos}` : ""}
-                </button>
-                <input
-                  type="range"
-                  min={0}
-                  max={150}
-                  step={5}
-                  value={Math.round(cfg.micGain * 100)}
-                  onChange={(e) => patch({ micGain: Number(e.target.value) / 100 })}
-                  disabled={!cfg.audioMicId}
-                  aria-label="Volume do microfone"
-                />
-                <span className="gain">{Math.round(cfg.micGain * 100)}%</span>
+                <span className="mixer-db">
+                  {levels.mic > 0 ? `${toDb(levels.mic).toFixed(1)} dB` : "−∞ dB"}
+                </span>
+                <div className="mixer-strip-body">
+                  <MeterScale />
+                  <LevelMeter
+                    value={levels.mic}
+                    muted={cfg.micMuted || !cfg.audioMicId}
+                    vertical
+                  />
+                  <div className="mixer-fader-col">
+                    <input
+                      type="range"
+                      className="mixer-fader"
+                      min={0}
+                      max={150}
+                      step={5}
+                      value={Math.round(cfg.micGain * 100)}
+                      onChange={(e) => patch({ micGain: Number(e.target.value) / 100 })}
+                      disabled={!cfg.audioMicId}
+                      aria-label="Volume do microfone"
+                    />
+                    <span className="mixer-gain">{Math.round(cfg.micGain * 100)}%</span>
+                  </div>
+                </div>
+                <div className="mixer-footer">
+                  <button
+                    type="button"
+                    className={`icon-btn ${!cfg.micMuted && cfg.audioMicId ? "on" : ""}`}
+                    onClick={() => patch({ micMuted: !cfg.micMuted })}
+                    disabled={!cfg.audioMicId}
+                    aria-label={cfg.micMuted ? "Ativar microfone" : "Silenciar microfone"}
+                    title={cfg.micMuted ? "Ativar" : "Silenciar"}
+                  >
+                    <IconAppAudio size={13} />
+                    {cfg.micMuted || !cfg.audioMicId ? "Mudo" : "On"}
+                  </button>
+                  <button
+                    type="button"
+                    className="link-btn mixer-filters"
+                    onClick={() => abrirFiltros("mic")}
+                  >
+                    Filtros{filtrosMicAtivos > 0 ? ` · ${filtrosMicAtivos}` : ""}
+                  </button>
+                </div>
               </div>
             </div>
 

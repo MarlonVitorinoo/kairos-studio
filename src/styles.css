@@ -1522,6 +1522,59 @@ input[type="range"]::-webkit-slider-thumb {
   box-shadow: 0 0 6px #ff4d6d;
 }
 
+/* Orientação vertical: mesma escala, crescendo de baixo para cima. */
+.meter-group.vertical {
+  flex-direction: column-reverse;
+  align-items: center;
+  height: 100%;
+  gap: 4px;
+}
+
+.meter.vertical {
+  flex: 1;
+  width: 8px;
+  height: auto;
+  min-width: 0;
+  min-height: 60px;
+}
+
+.meter.vertical .meter-fill {
+  background: linear-gradient(
+    0deg,
+    #1fae6b 0%,
+    #35d07f 66.67%,
+    #ffe066 66.67%,
+    #ffe066 85%,
+    #ff4d6d 85%,
+    #ff4d6d 100%
+  );
+  clip-path: inset(calc(100% - var(--level, 0%)) 0 0 0);
+}
+
+.meter.vertical .meter-peak {
+  top: auto;
+  left: 0;
+  right: 0;
+  width: auto;
+  height: 2px;
+  margin-left: 0;
+  margin-bottom: -1px;
+  transition: bottom 0.2s linear;
+}
+
+.meter.vertical .meter-ticks {
+  background-image: repeating-linear-gradient(
+    0deg,
+    transparent 0,
+    transparent calc(10% - 1px),
+    rgba(0, 0, 0, 0.45) calc(10% - 1px),
+    rgba(0, 0, 0, 0.45) 10%
+  );
+  background-size: auto;
+  background-position: 0 0;
+  background-repeat: repeat;
+}
+
 /* ------------------------------ prévia ------------------------------ */
 
 .preview-card {
@@ -2195,20 +2248,42 @@ kbd {
 .channel-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .channel-chip { font-size: 11px; padding: 3px 8px; border-radius: 4px; border: 1px solid var(--line); background: var(--well); color: var(--dim); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* --- mixer --- */
-.mixer-row { display: grid; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-.mixer-row:last-of-type { border-bottom: 0; }
-.mixer-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.mixer-name { font-size: 12px; color: var(--text); }
-.mixer-dev { font-size: 10px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
-.mixer-controls { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; }
-.mixer-controls .gain { font-size: 11px; min-width: 38px; text-align: right; }
-.mixer-controls :disabled { opacity: .45; cursor: not-allowed; }
+/* --- mixer vertical estilo OBS --- */
+.mixer-strips {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
+  gap: 10px;
+}
+.mixer-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+}
+.mixer-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+.mixer-name { min-width: 0; overflow: hidden; font-size: 11px; font-weight: 600; color: var(--text); text-overflow: ellipsis; white-space: nowrap; }
+.mixer-dev { overflow: hidden; font-size: 10px; color: var(--dim); text-overflow: ellipsis; white-space: nowrap; }
+.mixer-strip-body { display: flex; align-items: stretch; justify-content: center; gap: 6px; height: clamp(130px, 20vh, 190px); }
+.mixer-scale { display: flex; flex-direction: column; flex: none; width: 20px; }
+.mixer-scale-spacer { flex: none; height: 16px; }
+.mixer-scale-marks { position: relative; flex: 1; }
+.mixer-scale-marks span { position: absolute; right: 0; font-size: 8px; line-height: 1; color: var(--dim); font-variant-numeric: tabular-nums; transform: translateY(50%); }
+.mixer-scale-marks span:first-child { transform: translateY(100%); }
+.mixer-scale-marks span:last-child { transform: none; }
+.mixer-fader-col { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: none; }
+.mixer-fader { flex: 1; width: 22px; height: auto; margin: 0; writing-mode: vertical-lr; direction: rtl; accent-color: rgb(var(--accent-rgb)); cursor: pointer; }
+.mixer-fader:disabled { opacity: .45; cursor: not-allowed; }
+.mixer-gain { font-size: 9px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.mixer-footer { display: flex; align-items: center; justify-content: space-between; gap: 4px; flex-wrap: wrap; }
+.mixer-footer .icon-btn { display: inline-flex; align-items: center; gap: 4px; }
 
 /* --- filtros de audio por canal --- */
-.mixer-db { font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+.mixer-db { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .mixer-filters { justify-self: start; font-size: 11px; }
-.mixer-controls { grid-template-columns: auto auto 1fr auto; }
 .filters-body { display: grid; grid-template-columns: 200px 1fr; gap: 12px; min-height: 300px; }
 .filters-list { display: flex; flex-direction: column; gap: 2px; border-right: 1px solid var(--line); padding-right: 8px; }
 .filters-item { display: flex; align-items: center; gap: 6px; border-radius: 5px; padding: 2px 4px; }
