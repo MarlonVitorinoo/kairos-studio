@@ -4,97 +4,445 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#0a0c10" />
-    <title>Kairós Studio — Estúdio de live para Windows</title>
+    <meta name="theme-color" content="#06101a" />
+    <title>Kairós Studio — estúdio de live para Windows</title>
     <meta
       name="description"
-      content="Estúdio de live para Windows: capture tela ou janela, monte cenas, misture o áudio do computador com o microfone e transmita para Restream e TikTok LIVE enquanto grava."
+      content="Estúdio de live para Windows: capture tela, jogo ou janela, monte cenas com navegador e câmera, misture o áudio do PC com o microfone e transmita para Restream e TikTok LIVE com gravação local."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Kairós Studio — Estúdio de live para Windows" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content="Kairós Studio" />
+    <meta property="og:title" content="Kairós Studio — estúdio de live para Windows" />
     <meta
       property="og:description"
-      content="Capture, componha, misture e transmita para Restream e TikTok LIVE com um único processo de codificação."
+      content="Capture, componha, misture e transmita para Restream e TikTok LIVE com uma codificação só. Download grátis para Windows 10/11 x64."
     />
+    <meta property="og:url" content="https://marlonvitorinoo.github.io/kairos-studio/" />
+    <meta property="og:image" content="https://marlonvitorinoo.github.io/kairos-studio/icon.png" />
     <link rel="icon" type="image/png" href="icon.png" />
     <link rel="stylesheet" href="site.css" />
   </head>
   <body>
-    <header class="top">
-      <div class="wrap top-inner">
-        <div class="brand">
-          <img src="icon.png" alt="" width="34" height="34" />
+    <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+
+    <header class="site-header">
+      <nav class="nav wrap" aria-label="Principal">
+        <a class="brand" href="#topo">
+          <img src="icon.png" alt="" width="30" height="30" />
           <span>Kairós Studio</span>
+        </a>
+        <div class="nav-links">
+          <a href="#recursos">Recursos</a>
+          <a href="#instalar">Como instalar</a>
+          <a href="#requisitos">Requisitos</a>
+          <a href="#faq">FAQ</a>
         </div>
-        <a class="repo" href="https://github.com/MarlonVitorinoo/kairos-studio">Repositório no GitHub</a>
-      </div>
+        <a
+          class="nav-cta"
+          href="https://github.com/MarlonVitorinoo/kairos-studio/releases/latest/download/Kairos.Studio_0.1.0_x64-setup.exe"
+          >Baixar</a
+        >
+      </nav>
     </header>
 
-    <main class="wrap">
-      <section class="hero">
-        <h1>Estúdio de live<br />para Windows.</h1>
-        <p class="lede">
-          Capture a tela ou o jogo, monte cenas, misture o som do computador com o microfone e
-          transmita para o Restream e o TikTok LIVE. Tudo com uma codificação só, gravando ao mesmo
-          tempo.
-        </p>
-        <div class="actions">
-          <a
-            class="button"
-            href="https://github.com/MarlonVitorinoo/kairos-studio/releases/latest"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <path
-                d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16"
+    <main id="conteudo">
+      <section class="hero wrap" id="topo" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <p class="hero-brand">
+            <img src="icon.png" alt="" width="24" height="24" />
+            <span>Kairós Studio</span>
+          </p>
+          <h1 id="hero-title">Sua live com cara de estúdio.</h1>
+          <p class="hero-lede">
+            Capture a tela ou o jogo, monte cenas com navegador e câmera, misture o áudio do PC com o
+            microfone e transmita para o Restream e o TikTok LIVE. Uma codificação só, gravando ao
+            mesmo tempo.
+          </p>
+          <div class="hero-actions">
+            <!-- shortcut: o nome do asset muda a cada versão; atualize este link direto quando a release mudar. A página de releases segue como alternativa. -->
+            <a
+              class="btn btn-primary"
+              href="https://github.com/MarlonVitorinoo/kairos-studio/releases/latest/download/Kairos.Studio_0.1.0_x64-setup.exe"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
                 stroke-width="2"
                 stroke-linecap="round"
                 stroke-linejoin="round"
-              />
-            </svg>
-            Baixar para Windows
-          </a>
-          <a class="more" href="https://github.com/MarlonVitorinoo/kairos-studio">
-            Ver o código no GitHub
-          </a>
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5" />
+                <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+              </svg>
+              Baixar para Windows
+            </a>
+            <a class="btn btn-ghost" href="https://github.com/MarlonVitorinoo/kairos-studio">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path
+                  d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.72-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .96-.31 3.15 1.18a10.9 10.9 0 0 1 5.74 0c2.18-1.49 3.14-1.18 3.14-1.18.63 1.59.24 2.76.12 3.05.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.2.67.8.55A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"
+                />
+              </svg>
+              Ver no GitHub
+            </a>
+          </div>
+          <p class="hero-meta">Download grátis pelo GitHub. Instalador NSIS para Windows 10 e 11, 64 bits.</p>
         </div>
-        <p class="meta">Instalador NSIS · Windows 10/11 · 64 bits</p>
+
+        <div class="studio" aria-hidden="true">
+          <div class="studio-bar">
+            <span class="studio-mark"></span>
+            <span class="studio-name">Kairós Studio</span>
+            <span class="live-pill"><span class="live-dot"></span>Ao vivo</span>
+          </div>
+          <div class="studio-grid">
+            <div class="preview">
+              <div class="preview-stage">
+                <span class="stage-sun"></span>
+                <span class="stage-tag">Navegador</span>
+                <span class="cam-box"></span>
+              </div>
+              <div class="preview-foot">
+                <span class="rec"><span class="rec-dot"></span>REC</span>
+                <span class="timecode">00:42:17</span>
+                <span class="fps">60 fps</span>
+              </div>
+            </div>
+            <div class="mixer">
+              <span class="mixer-title">Áudio</span>
+              <div class="chan">
+                <span class="meter"><i style="--level: 62%"></i></span>
+                <span class="chan-name">PC</span>
+              </div>
+              <div class="chan">
+                <span class="meter"><i style="--level: 30%"></i></span>
+                <span class="chan-name">Mic</span>
+              </div>
+            </div>
+          </div>
+          <div class="studio-scenes">
+            <span class="scene is-active">Cena 1</span>
+            <span class="scene">Cena 2</span>
+            <span class="scene">Cena 3</span>
+            <span class="scene-add">+</span>
+          </div>
+        </div>
       </section>
 
-      <section class="features" aria-labelledby="features-title">
-        <h2 id="features-title">O que está no estúdio</h2>
-        <ul>
-          <li>
-            <h3>Captura de tela e janela</h3>
-            <p>Monitor, jogo ou janela, com Windows Graphics Capture e reserva PrintWindow.</p>
+      <section class="section wrap" id="recursos" aria-labelledby="recursos-title">
+        <div class="section-head">
+          <h2 id="recursos-title">O que você monta aqui</h2>
+          <p>Uma codificação só: o mesmo vídeo vai para a live e para o arquivo local.</p>
+        </div>
+        <ul class="feature-grid">
+          <li class="feature feature-wide">
+            <span class="feature-icon">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <rect x="3" y="4" width="18" height="12" rx="2" />
+                <path d="M8 20h8M12 16v4" />
+              </svg>
+            </span>
+            <h3>Captura de tela, jogo e janela</h3>
+            <p>
+              Monitor inteiro, um jogo ou só a janela que importa, com Windows Graphics Capture e
+              reserva PrintWindow.
+            </p>
           </li>
-          <li>
+          <li class="feature feature-wide">
+            <span class="feature-icon">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d="m12 3 9 5-9 5-9-5 9-5Z" />
+                <path d="m3 13 9 5 9-5" />
+              </svg>
+            </span>
             <h3>Cenas e fontes</h3>
-            <p>Navegador, câmera, imagem, texto, mídia em loop, slides e cena aninhada.</p>
+            <p>
+              Navegador, câmera, imagem, texto, cor, mídia em loop, slides e cena dentro de cena.
+              Cada fonte com posição, tamanho, opacidade e filtros próprios.
+            </p>
           </li>
-          <li>
+          <li class="feature">
+            <span class="feature-icon">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d="M4 7h16M4 12h16M4 17h16" />
+                <circle cx="9" cy="7" r="2" />
+                <circle cx="15" cy="12" r="2" />
+                <circle cx="7" cy="17" r="2" />
+              </svg>
+            </span>
             <h3>Áudio e mixer estilo OBS</h3>
             <p>
-              Som do computador ou de um app específico, mais microfone, com volume, mute e sete
-              filtros por canal.
+              Som do computador inteiro ou de um app específico, mais o microfone. Volume, mute e
+              sete filtros por canal: ganho, polaridade, expansor, compressor, limitador, EQ de 3
+              bandas e passa-alta.
             </p>
           </li>
-          <li>
-            <h3>Ao vivo e gravando</h3>
+          <li class="feature">
+            <span class="feature-icon">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d="M4 5h16v11H8l-4 4V5Z" />
+                <path d="M8 9h8M8 12h5" />
+              </svg>
+            </span>
+            <h3>Chat do Restream integrado</h3>
             <p>
-              RTMP para Restream, TikTok ou qualquer servidor, com gravação local simultânea e
-              reconexão automática.
+              Leia o chat por WebSocket e responda pelo embed oficial do Restream, sem trocar de
+              janela no meio da live.
             </p>
+          </li>
+          <li class="feature">
+            <span class="feature-icon">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <circle cx="12" cy="12" r="8" />
+                <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none" />
+              </svg>
+            </span>
+            <h3>Gravação local</h3>
+            <p>
+              Transmita e grave o mesmo vídeo ao mesmo tempo, em MKV ou MP4. Se a conexão cair, o
+              app tenta reconectar sozinho.
+            </p>
+          </li>
+          <li class="feature feature-shortcuts">
+            <div>
+              <span class="feature-icon">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.7"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <rect x="2" y="6" width="20" height="12" rx="2" />
+                  <path d="M6 10h1M10 10h1M14 10h1M18 10h1M6 14h1M9 14h6M18 14h1" />
+                </svg>
+              </span>
+              <h3>Atalhos globais</h3>
+              <p>Controle a live com o jogo em foco, sem alt-tab.</p>
+            </div>
+            <div class="keys">
+              <span class="key"><kbd>F9</kbd> inicia / para</span>
+              <span class="key"><kbd>F8</kbd> microfone</span>
+              <span class="key"><kbd>F7</kbd> computador</span>
+            </div>
           </li>
         </ul>
       </section>
+
+      <section class="section wrap" id="instalar" aria-labelledby="instalar-title">
+        <div class="section-head">
+          <h2 id="instalar-title">Como instalar</h2>
+          <p>Três passos. Nenhuma dependência para configurar.</p>
+        </div>
+        <ol class="steps">
+          <li class="step">
+            <h3><span class="step-num" aria-hidden="true">1</span>Baixe o instalador</h3>
+            <p>
+              Use o botão <strong>Baixar para Windows</strong> aqui em cima. O arquivo vem direto dos
+              Releases do GitHub.
+            </p>
+          </li>
+          <li class="step">
+            <h3><span class="step-num" aria-hidden="true">2</span>Execute o instalador</h3>
+            <p>
+              Abra o <code>.exe</code> e siga o assistente. Se o SmartScreen avisar sobre um app não
+              reconhecido, escolha “Mais informações” e depois “Executar assim mesmo”.
+            </p>
+          </li>
+          <li class="step">
+            <h3><span class="step-num" aria-hidden="true">3</span>Abra o Kairós Studio</h3>
+            <p>
+              Procure no menu Iniciar, monte uma cena e faça sua primeira transmissão ou gravação.
+            </p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="section wrap" id="requisitos" aria-labelledby="requisitos-title">
+        <div class="section-head">
+          <h2 id="requisitos-title">Requisitos</h2>
+          <p>Só Windows. O resto vai dentro do instalador.</p>
+        </div>
+        <ul class="req-grid">
+          <li>
+            <svg
+              class="req-icon"
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <rect x="4" y="4" width="7" height="7" rx="1" />
+              <rect x="13" y="4" width="7" height="7" rx="1" />
+              <rect x="4" y="13" width="7" height="7" rx="1" />
+              <rect x="13" y="13" width="7" height="7" rx="1" />
+            </svg>
+            <div>
+              <strong>Windows 10 ou 11</strong>
+              <span>64 bits (x64)</span>
+            </div>
+          </li>
+          <li>
+            <svg
+              class="req-icon"
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <circle cx="12" cy="12" r="9" />
+              <path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18" />
+            </svg>
+            <div>
+              <strong>WebView2</strong>
+              <span>Já vem no Windows 11; no Windows 10 pode precisar instalar</span>
+            </div>
+          </li>
+          <li>
+            <svg
+              class="req-icon"
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4" />
+            </svg>
+            <div>
+              <strong>FFmpeg embutido</strong>
+              <span>Incluído no instalador, sem configuração</span>
+            </div>
+          </li>
+        </ul>
+      </section>
+
+      <section class="section wrap faq" id="faq" aria-labelledby="faq-title">
+        <div class="section-head">
+          <h2 id="faq-title">Perguntas rápidas</h2>
+        </div>
+        <div class="faq-list">
+          <details>
+            <summary>É gratuito?</summary>
+            <p>
+              Sim. O Kairós Studio está disponível de graça no GitHub, sem cadastro para baixar. Você
+              só precisa de um Windows 10/11 x64 compatível.
+            </p>
+          </details>
+          <details>
+            <summary>Onde baixo?</summary>
+            <p>
+              No botão “Baixar para Windows” desta página, que aponta para o instalador mais recente.
+              Se preferir, abra a
+              <a href="https://github.com/MarlonVitorinoo/kairos-studio/releases/latest"
+                >página de releases</a
+              >
+              e baixe o arquivo <code>.exe</code> manualmente.
+            </p>
+          </details>
+          <details>
+            <summary>Funciona no Windows 10?</summary>
+            <p>
+              Sim, Windows 10 e 11, 64 bits. No Windows 10 pode ser necessário instalar o WebView2,
+              que a Microsoft distribui de graça; no Windows 11 ele já vem. Na captura de janelas, o
+              Windows 10 pode desenhar uma borda amarela ao redor do alvo por limitação do sistema.
+            </p>
+          </details>
+          <details>
+            <summary>Precisa de conta Restream?</summary>
+            <p>
+              Só se você for transmitir pelo Restream. Para gravar localmente ou mandar RTMP para
+              outro servidor, não precisa. O chat integrado usa a sua conta do Restream.
+            </p>
+          </details>
+        </div>
+      </section>
     </main>
 
-    <footer>
+    <footer class="site-footer">
       <div class="wrap footer-inner">
-        <p>Kairós Studio por Marlon Vitorino</p>
-        <p class="footer-dim">Windows 10/11 · x64</p>
+        <div class="footer-brand">
+          <img src="icon.png" alt="" width="26" height="26" />
+          <p>Kairós Studio por Marlon Vitorino</p>
+        </div>
+        <div class="footer-links">
+          <a href="https://github.com/MarlonVitorinoo/kairos-studio">GitHub</a>
+          <a href="https://github.com/MarlonVitorinoo/kairos-studio/releases/latest">Release</a>
+        </div>
       </div>
     </footer>
   </body>
