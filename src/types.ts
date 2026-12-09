@@ -93,6 +93,11 @@ export interface AudioDevices {
   inputs: AudioDevice[];
 }
 
+export interface AudioProcess {
+  pid: number;
+  name: string;
+}
+
 export interface EncoderInfo {
   id: string;
   label: string;

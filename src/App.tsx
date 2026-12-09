@@ -12,6 +12,7 @@ import type {
   AppConfig as BaseConfig,
   AudioDevices,
   AudioFilter,
+  AudioProcess,
   EncoderInfo,
   EngineStatus,
   EnvInfo,
@@ -97,11 +98,6 @@ interface RestreamChannel {
   platform: string;
   displayName: string;
   channelUrl: string;
-}
-
-interface AudioProcess {
-  pid: number;
-  name: string;
 }
 
 const EMPTY_STATUS: EngineStatus = {
@@ -510,10 +506,48 @@ function ToolButton({
 function LevelMeter({ value, muted }: { value: number; muted: boolean }) {
   const dbValue = toDb(value);
   const pct = muted ? 0 : levelPercent(dbValue);
+  const [peak, setPeak] = useState(0);
+  const [clipped, setClipped] = useState(false);
+  const pctRef = useRef(pct);
+
+  useEffect(() => {
+    pctRef.current = pct;
+  }, [pct]);
+
+  useEffect(() => {
+    setPeak((p) => (pct >= p ? pct : p));
+  }, [pct]);
+
+  // Queda lenta do peak hold; o intervalo só existe enquanto o pico está acima do nível.
+  useEffect(() => {
+    if (peak <= pct) return;
+    const id = window.setInterval(() => {
+      setPeak((p) => Math.max(pctRef.current, p - 1.5));
+    }, 200);
+    return () => window.clearInterval(id);
+  }, [peak > pct]);
+
+  useEffect(() => {
+    if (pct >= 100) setClipped(true);
+  }, [pct]);
+
   return (
-    <div className={`meter ${muted ? "muted" : ""}`} aria-hidden="true">
-      <div className="meter-fill" style={{ width: `${pct}%` }} />
-      <div className="meter-ticks" />
+    <div className="meter-group">
+      <div className={`meter ${muted ? "muted" : ""}`} aria-hidden="true">
+        <div
+          className="meter-fill"
+          style={{ "--level": `${pct}%` } as CSSProperties}
+        />
+        {peak > 0 ? <div className="meter-peak" style={{ left: `${peak}%` }} /> : null}
+        <div className="meter-ticks" />
+      </div>
+      <button
+        type="button"
+        className={`meter-clip ${clipped ? "on" : ""}`}
+        title={clipped ? "Clipe detectado — clique para limpar" : "Sem clipe"}
+        aria-label={clipped ? "Clipe detectado. Limpar indicador de clipe" : "Sem clipe"}
+        onClick={() => setClipped(false)}
+      />
     </div>
   );
 }
@@ -674,7 +708,7 @@ export default function App() {
   const [resetConfirm, setResetConfirm] = useState(false);
   const [renamingScene, setRenamingScene] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
-  const [bottomTab, setBottomTab] = useState<"log" | "chat">("log");
+  const [logAberto, setLogAberto] = useState(false);
   const [chatMode, setChatMode] = useState<"interno" | "restream" | null>(null);
   const [chatUrlDraft, setChatUrlDraft] = useState<string | null>(null);
   const savedChatUrl = cfg?.restreamChatUrl ?? "";
@@ -855,7 +889,7 @@ export default function App() {
 
   useEffect(() => {
     if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
-  }, [logs]);
+  }, [logs, logAberto]);
 
   useEffect(() => {
     if (!showAddSource) return;
@@ -913,6 +947,17 @@ export default function App() {
     },
     [persist],
   );
+
+  /** Escolhe o app de áudio e garante uma saída quando nenhuma está selecionada. */
+  const escolherAudioApp = (name: string, pid: number) => {
+    const padrao = audio.outputs.find((d) => d.isDefault)?.id ?? audio.outputs[0]?.id ?? "";
+    patch({
+      audioAppName: name,
+      audioAppPid: pid,
+      ...(cfg?.audioDesktopId ? {} : { audioDesktopId: padrao }),
+    });
+    setShowAppAudio(false);
+  };
 
   const mutateConfig = useCallback(
     (update: (prev: AppConfig) => AppConfig) => {
@@ -2311,7 +2356,7 @@ export default function App() {
         />
 
         {/* ------------------------------ centro ------------------------------ */}
-        <div className={"col-center" + (bottomTab === "chat" ? " chat-open" : "")}>
+        <div className="col-center chat-open">
           <div className="preview-card">
             <div className="preview-head">
               <span className="panel-title">Prévia</span>
@@ -2392,94 +2437,8 @@ export default function App() {
           </div>
 
           <div className="bottom-dock">
-            <div className="bottom-tabs" role="tablist" aria-label="Painel inferior">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={bottomTab === "log"}
-                onClick={() => setBottomTab("log")}
-              >
-                Registro
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={bottomTab === "chat"}
-                onClick={() => setBottomTab("chat")}
-              >
-                Chat
-              </button>
-            </div>
             <div className="bottom-body">
-              {bottomTab === "log" ? (
-                <Panel
-                  title="Registro"
-                  className="fill log-panel"
-                  aside={<span className="muted">{logs.length} linhas</span>}
-                >
-                  <div
-                    className="log"
-                    ref={logRef}
-                    role="log"
-                    aria-live="polite"
-                    onContextMenu={(e) =>
-                      openMenu(
-                        e,
-                        [
-                          {
-                            id: "copiar",
-                            label: "Copiar registro",
-                            icon: <CopyIcon />,
-                            disabled: logs.length === 0,
-                            onSelect: async () => {
-                              const texto = logs
-                                .map(
-                                  (l) =>
-                                    `${new Date(l.t).toLocaleTimeString("pt-BR")} [${l.level}] ${l.msg}`,
-                                )
-                                .join("\n");
-                              try {
-                                await navigator.clipboard.writeText(texto);
-                                pushLog("info", "Registro copiado para a área de transferência.");
-                              } catch (erro) {
-                                pushLog("warn", `Não foi possível copiar o registro: ${erro}`);
-                              }
-                            },
-                          },
-                          {
-                            id: "limpar",
-                            label: "Limpar registro",
-                            icon: <TrashIcon />,
-                            danger: true,
-                            disabled: logs.length === 0,
-                            onSelect: () => setLogs([]),
-                          },
-                        ],
-                        "Registro",
-                      )
-                    }
-                  >
-                    {logs.length === 0 ? (
-                      <p className="muted small">
-                        Os eventos do encoder, da rede e do áudio aparecem aqui.
-                      </p>
-                    ) : (
-                      logs.map((line, i) => (
-                        <div key={`${line.t}-${i}`} className={`log-line ${line.level}`}>
-                          <span className="log-time">
-                            {new Date(line.t).toLocaleTimeString("pt-BR", { hour12: false })}
-                          </span>
-                          <span className="log-msg">{line.msg}</span>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </Panel>
-              ) : null}
-              <div
-                className="chat-holder"
-                style={{ display: bottomTab === "chat" ? "flex" : "none" }}
-              >
+              <div className="chat-holder">
                 <div className="chat-embed-bar">
                   <div className="segmented" role="tablist" aria-label="Modo do chat">
                     <button
@@ -2569,6 +2528,75 @@ export default function App() {
                     token={cfg.restreamToken}
                     onOpenSettings={() => setShowSettings(true)}
                   />
+                </div>
+              </div>
+              <div className={`log-console ${logAberto ? "open" : ""}`}>
+                <div className="log-overlay" id="console-registro">
+                  <div className="log-overlay-head">
+                    <span className="panel-title">Registro</span>
+                    <div className="input-row">
+                      <button
+                        type="button"
+                        className="link-btn"
+                        disabled={logs.length === 0}
+                        onClick={async () => {
+                          const texto = logs
+                            .map(
+                              (l) =>
+                                `${new Date(l.t).toLocaleTimeString("pt-BR")} [${l.level}] ${l.msg}`,
+                            )
+                            .join("\n");
+                          try {
+                            await navigator.clipboard.writeText(texto);
+                            pushLog("info", "Registro copiado para a área de transferência.");
+                          } catch (erro) {
+                            pushLog("warn", `Não foi possível copiar o registro: ${erro}`);
+                          }
+                        }}
+                      >
+                        Copiar
+                      </button>
+                      <button
+                        type="button"
+                        className="link-btn"
+                        disabled={logs.length === 0}
+                        onClick={() => setLogs([])}
+                      >
+                        Limpar
+                      </button>
+                    </div>
+                  </div>
+                  <div className="log" ref={logRef} role="log" aria-live="polite">
+                    {logs.length === 0 ? (
+                      <p className="muted small">
+                        Os eventos do encoder, da rede e do áudio aparecem aqui.
+                      </p>
+                    ) : (
+                      logs.map((line, i) => (
+                        <div key={`${line.t}-${i}`} className={`log-line ${line.level}`}>
+                          <span className="log-time">
+                            {new Date(line.t).toLocaleTimeString("pt-BR", { hour12: false })}
+                          </span>
+                          <span className="log-msg">{line.msg}</span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+                <div className="log-strip">
+                  <span className={`log-strip-msg ${logs[logs.length - 1]?.level ?? ""}`}>
+                    {logs[logs.length - 1]?.msg ?? "Sem eventos."}
+                  </span>
+                  <span className="log-strip-count">{logs.length} linhas</span>
+                  <button
+                    type="button"
+                    className="link-btn"
+                    aria-expanded={logAberto}
+                    aria-controls="console-registro"
+                    onClick={() => setLogAberto((v) => !v)}
+                  >
+                    {logAberto ? "Recolher" : "Expandir"}
+                  </button>
                 </div>
               </div>
             </div>
@@ -3768,10 +3796,7 @@ export default function App() {
                 type="button"
                 className={`list-item ${cfg.audioAppName ? "" : "selected"}`}
                 aria-pressed={!cfg.audioAppName}
-                onClick={() => {
-                  patch({ audioAppName: "", audioAppPid: 0 });
-                  setShowAppAudio(false);
-                }}
+                onClick={() => escolherAudioApp("", 0)}
               >
                 <span className="layer-text">
                   <span className="list-main">Computador inteiro</span>
@@ -3786,10 +3811,7 @@ export default function App() {
                     type="button"
                     className={`list-item ${ativo ? "selected" : ""}`}
                     aria-pressed={ativo}
-                    onClick={() => {
-                      patch({ audioAppName: p.name, audioAppPid: p.pid });
-                      setShowAppAudio(false);
-                    }}
+                    onClick={() => escolherAudioApp(p.name, p.pid)}
                   >
                     <span className="layer-text">
                       <span className="list-main">{p.name}</span>
